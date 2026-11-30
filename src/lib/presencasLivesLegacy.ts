@@ -1,18 +1,21 @@
-// Zoom: meetinglistdetails_2026_11_01_2026_11_23.csv.
+// Zoom: meetinglistdetails_2026_11_01_2026_11_30.csv.
 // Agregação por e-mail normalizado, sem identificadores no cliente.
 // Reconexões, anfitrião e internos confirmados excluídos antes da agregação.
+// Somente as quatro lives semanais; sessão de 27/11 excluída por confirmação de Gabriel.
 export const PRESENCAS_LIVES_LEGACY = {
   inicio: '2026-11-01',
-  ate: '2026-11-23',
+  ate: '2026-11-30',
   nome: 'Odonto Legacy',
-  dias: ['2026-11-05', '2026-11-12', '2026-11-19'],
+  dias: ['2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26'],
   grupos: [
     { dias: ['2026-11-05'], pessoas: 3 },
     { dias: ['2026-11-05', '2026-11-12', '2026-11-19'], pessoas: 1 },
-    { dias: ['2026-11-05', '2026-11-19'], pessoas: 2 },
+    { dias: ['2026-11-05', '2026-11-19'], pessoas: 1 },
+    { dias: ['2026-11-05', '2026-11-19', '2026-11-26'], pessoas: 1 },
     { dias: ['2026-11-12'], pessoas: 5 },
-    { dias: ['2026-11-12', '2026-11-19'], pessoas: 3 },
+    { dias: ['2026-11-12', '2026-11-19', '2026-11-26'], pessoas: 3 },
     { dias: ['2026-11-19'], pessoas: 2 },
+    { dias: ['2026-11-26'], pessoas: 4 },
   ],
 }
 

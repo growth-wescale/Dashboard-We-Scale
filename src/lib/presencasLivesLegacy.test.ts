@@ -17,6 +17,34 @@ describe('Presença nas lives de Legacy', () => {
     })
   })
 
+  it('inclui a live de 26/11 e mantém somente os quatro encontros semanais', () => {
+    expect(presencasLivesLegacy('2026-11-01', '2026-11-30')).toEqual({
+      unicos: 20, recorrentes: 6,
+      historico: [
+        { dia: '2026-11-05', presentes: 6, acumulados: 6 },
+        { dia: '2026-11-12', presentes: 9, acumulados: 14 },
+        { dia: '2026-11-19', presentes: 8, acumulados: 16 },
+        { dia: '2026-11-26', presentes: 8, acumulados: 20 },
+      ],
+    })
+    expect(presencasLivesLegacy('2026-11-19', '2026-11-26')).toEqual({
+      unicos: 12, recorrentes: 4,
+      historico: [
+        { dia: '2026-11-19', presentes: 8, acumulados: 8 },
+        { dia: '2026-11-26', presentes: 8, acumulados: 12 },
+      ],
+    })
+    expect(presencasLivesLegacy('2026-11-27', '2026-11-30').historico).toEqual([])
+    const html = renderToStaticMarkup(createElement(ComunidadeLegacyPanel, {
+      data: comunidadeLegacyDoMes('2026-11'), accent: '#7f0c72', inicio: '2026-11-01', fim: '2026-11-30',
+    }))
+    expect(html).toContain('>243</span>')
+    expect(html).toContain('>20</dd>')
+    expect(html).toContain('>6</dd>')
+    expect(html).toContain('26/11/2026')
+    expect(html).not.toContain('27/11/2026')
+  })
+
   it('recalcula únicos e recorrência apenas nos encontros selecionados', () => {
     const recorte = presencasLivesLegacy('2026-11-12', '2026-11-19')
     expect(recorte.unicos).toBe(13)
@@ -32,8 +60,9 @@ describe('Presença nas lives de Legacy', () => {
     const novembro = renderToStaticMarkup(createElement(ComunidadeLegacyPanel, {
       data: comunidadeLegacyDoMes('2026-11'), accent: '#7f0c72', inicio: '2026-11-01', fim: '2026-11-23',
     }))
-    expect(novembro).toContain('>236</span>')
-    expect(novembro).toContain('23/11')
+    expect(novembro).toContain('>243</span>')
+    expect(novembro).toContain('30/11')
+    expect(novembro).toContain('relatório até 30/11/2026')
     expect(novembro).toContain('Presença nas lives')
     expect(novembro).toContain('>16</dd>')
     expect(novembro).not.toContain('Novos inscritos')

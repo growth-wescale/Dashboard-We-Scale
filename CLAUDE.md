@@ -7278,3 +7278,20 @@ Branch `codex/okrs-paginacao-completa`, base publicada `8dccda2`. A aba falhava 
 Comunidade de novembro atualizada para243 membros, corte30/11, por confirmação de Gabriel. Export detalhado `meetinglistdetails_2026_11_01_2026_11_30.csv`, SHA256 `35f5e5d74b14680b703cf467127818b9d23ce29b5a7c16e91192763172ec953b`:67 registros,46 entradas externas nas quatro datas viram31 presenças após deduplicação; internos/anfitrião excluídos.05/11:6,12/11:9,19/11:8,26/11:8; acumulado6/14/16/20,20 e-mails únicos e6 recorrentes. Contagens anteriores idênticas. Sessão curta27/11 fora por confirmação explícita de Gabriel; somente as quatro lives semanais. Não unir identidades diferentes por nome. Código contém só coortes agregadas, sem contatos. Outubro preservado.
 
 Branch isolada `codex/legacy-sop-243`, base`40b5ce1`, em `/Users/gablimas/.codex/worktrees/legacy-sop-20261130/Dashboard`. Evidência agregada/reprodução privada em `outputs/audits/legacy-lives-20261130.local/`. 1.323 testes frontend e build aprovados; lint dos arquivos alterados sem erros. Quadro renderizado em teste com243 membros/20 únicos/6 recorrentes; filtros, histórico até23/11 e outubro preservados. Prévia de WhatsApp permanece em outra branch, aguardando Maicon. Sem RD, fatos DW, Vendas ou publicação. Preparação para revisão/merge; não é QA de produção/PDF.
+
+
+### 01/12/2026 — Missão: Legacy e Partner fora dos placares das marcas
+
+A pedido de Gabriel, somente os placares anual e outubro–dezembro excluem
+Odonto Legacy/Odonto Scale e Scale Partner/We Scale. Metas fixas, Ganho,
+data da venda em Brasília e dedupe por negócio/ciclo preservados. Receita,
+negócios, percentual e saldo usam o mesmo recorte; tabela Meta do período,
+consultas, demais indicadores e Vendas não mudam.
+
+Prévia dos componentes reais com fotografia agregada auditada de 01/12:
+ano R$4.497.087,98, saldo R$434.912,02, 91,18%, 66 negócios; trimestre
+R$1.695.400,00, saldo R$372.960,00, 81,97%, 14 negócios. Ensaio local usa
+linhas sintéticas por mês/marca para reproduzir os agregados, sem contatos
+ou dados de produção no PR. 1.325 testes, build, lint dos arquivos alterados
+e renderização local conferidos. Preparação em branch isolada, sem publicação,
+RD ou fatos DW; prévia WhatsApp preservada aguardando Maicon. Merge pelo usuário.

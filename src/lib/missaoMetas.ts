@@ -2,6 +2,7 @@ import { daysInMonth, toLocalDate } from './dateUtils'
 import { saleUnits } from './metrics'
 import { marketingMqlRows } from './leadUtils'
 import type { Lead } from './types'
+import { normalizeMarcaRaw } from '@/constants/brands'
 
 export const MISSAO = { anual: 4_932_000, trimestre: 2_068_360, inicio: '2026-10-01', fim: '2026-12-31' } as const
 export const MESES_MISSAO = ['2026-10-01', '2026-11-01', '2026-12-01'] as const
@@ -119,6 +120,15 @@ export function realizadoMissao(rows: VendaMissaoRow[], inicio: string, fim: str
     centavos += Math.round(valor * 100)
   }
   return { receita: centavos / 100, unidades, negocios, semValor }
+}
+
+/** Recorte exclusivo dos placares anual e trimestral: metas das marcas.
+ * Mantém os nomes históricos de Legacy/Partner fora dos dois realizados. */
+export function realizadoPlacaresMissao(rows: VendaMissaoRow[], inicio: string, fim: string) {
+  return realizadoMissao(rows.filter(row => {
+    const marca = normalizeMarcaRaw(row.marca)
+    return marca !== 'Odonto Scale' && marca !== 'We Scale'
+  }), inicio, fim)
 }
 
 /** Mesma agregação Closer do quadro de Vendas para o mês vigente. */

@@ -11,6 +11,25 @@ import { pacingTrimestre } from '@/lib/missaoMetas'
 const dados: DadosMissao = { inbound: { Inpot: { inbound: 36, semOrigem: 0 }, Eletrovias: { inbound: 0, semOrigem: 0 }, 'Lisô Laser': { inbound: 0, semOrigem: 0 } }, hoje: '2026-10-07', atualizadoEm: '2026-10-07T12:00:00Z', vendas: [],
   metas: ['Inpot', 'Eletrovias', 'Lisô Laser'].map(marca => ({ mes_referencia: '2026-10-01', marca, funcao: 'Closer', meta_qtd_vendas: marca === 'Lisô Laser' ? 2 : 3, meta_financeira: null, meta_sql: null, meta_volume_sal: null })), etapas: [], midia: [] }
 describe('Missão: apresentação e isolamento', () => {
+  it('os dois placares recalculam receita, saldo, atingimento e ganhos sem Legacy/Partner', () => {
+    const venda = { id_lead: 'marca', ciclo: 1, marca: 'Inpot', status_atual: 'Ganho', valor_contrato: 1000, quantidade_unidades: 1, data_venda: '2026-10-02' }
+    const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, vendas: [venda,
+      { ...venda, id_lead: 'legacy', marca: 'Odonto Legacy', valor_contrato: 22000 },
+      { ...venda, id_lead: 'partner', marca: 'Scale Partner', valor_contrato: 1997 },
+    ] } }))
+    const anual = html.match(/<section[^>]*aria-label="Meta anual · 2026"[\s\S]*?<\/section>/)![0]
+    const trimestre = html.match(/<section[^>]*aria-label="Missão · outubro a dezembro"[\s\S]*?<\/section>/)![0]
+    for (const placar of [anual, trimestre]) {
+      expect(placar).toContain('1.000,00')
+      expect(placar).toContain('1 negócios ganhos')
+      expect(placar).toContain('Marcas · todas as origens')
+      expect(placar).not.toContain('24.997,00')
+    }
+    expect(anual).toContain('4.931.000,00')
+    expect(anual).toContain('0,02% atingidos')
+    expect(trimestre).toContain('2.067.360,00')
+    expect(trimestre).toContain('0,05% atingidos')
+  })
   it('marca pacing mensal e anual, e CP-MQL usa referência de eficiência', () => {
     const lead: NonNullable<DadosMissao['leads']>[number] = { id: 'a', dia: '2026-10-01', marca: 'Inpot', email: 'teste', telefone: null, dados_extras: { lead_type: 'MQL' }, nome: null, uf: null, cidade: null, utm_source: null, utm_medium: null, utm_campaign: null, formulario: null, row_hash: null, criado_em: '2026-10-01T12:00:00Z' }
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, leads: [lead] } }))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captacaoMissao, etapasMissao, funilInversoMissao, metaCadastrada, metaPeriodoMissao, MESES_MISSAO, pacingMissao, projecaoMqlMidia, proximoDia, realizadoMissao, type DadosMissao, type MetaMissaoRow, type VendaMissaoRow } from './missaoMetas'
+import { captacaoMissao, etapasMissao, funilInversoMissao, metaCadastrada, metaPeriodoMissao, MESES_MISSAO, pacingMissao, projecaoMqlMidia, proximoDia, realizadoMissao, realizadoPlacaresMissao, type DadosMissao, type MetaMissaoRow, type VendaMissaoRow } from './missaoMetas'
 import type { Lead } from './types'
 
 const meta: MetaMissaoRow = { mes_referencia: '2026-10-01', marca: 'Inpot', funcao: 'Closer', meta_financeira: 1000, meta_qtd_vendas: 2, meta_sql: null, meta_volume_sal: null }
@@ -96,6 +96,21 @@ describe('Missão: funil inverso aprovado em 20/10, exclusivo desta página', ()
 })
 
 describe('Missão: realizado', () => {
+  it('placares excluem os dois produtos e aliases sem mudar a agregação original ou outras marcas', () => {
+    const rows = [venda, venda,
+      { ...venda, id_lead: 'setembro', marca: 'Viva', data_venda: '2026-10-01T02:59:59Z' },
+      { ...venda, id_lead: 'ajuste', marca: 'Oral Unic', valor_contrato: -10 },
+      { ...venda, id_lead: 'sem-valor', marca: 'B2Case', valor_contrato: null },
+      { ...venda, id_lead: 'perdido', status_atual: 'Perdido' },
+      { ...venda, id_lead: 'futuro', data_venda: '2026-12-02' },
+      ...['Odonto Legacy', 'Odonto Scale', 'Scale Partner', 'We Scale'].map((marca, i) => ({ ...venda, id_lead: `produto-${i}`, marca, valor_contrato: i === 0 ? null : 200 })),
+    ]
+    const original = structuredClone(rows)
+    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 190.5, unidades: 12, negocios: 4, semValor: 1 })
+    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-01')).toEqual({ receita: 90.25, unidades: 9, negocios: 3, semValor: 1 })
+    expect(realizadoMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 790.5, unidades: 24, negocios: 8, semValor: 2 })
+    expect(rows).toEqual(original)
+  })
   it('quadro de metas soma sete marcas no mês, preservando ausência de cadastro', () => {
     const dados: DadosMissao = { hoje: '2026-10-07', atualizadoEm: '', etapas: [], midia: [],
       vendas: [venda, { ...venda, id_lead: 'oral', marca: 'Oral Unic', valor_contrato: 50 },

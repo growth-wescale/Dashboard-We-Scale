@@ -5,7 +5,7 @@ import { useAcesso } from '@/contexts/AcessoContext'
 import { useMissaoResumo } from '@/hooks/useMissaoResumo'
 import { BRAND_ACCENT } from '@/constants/brands'
 import { daysInMonth, fmtBR, toLocalDate, monthLabelLong, shortMonth } from '@/lib/dateUtils'
-import { FRENTES_MISSAO, MESES_MISSAO, MISSAO, captacaoMissao, etapasMissao, funilInversoMissao, metaPeriodoMissao, orcamentoMensalMissao, pacingMissao, pacingTrimestre, projecaoMqlMidia, realizadoMissao, type DadosMissao } from '@/lib/missaoMetas'
+import { FRENTES_MISSAO, MESES_MISSAO, MISSAO, captacaoMissao, etapasMissao, funilInversoMissao, metaPeriodoMissao, orcamentoMensalMissao, pacingMissao, pacingTrimestre, projecaoMqlMidia, realizadoPlacaresMissao, type DadosMissao } from '@/lib/missaoMetas'
 import './missaoImpossivel.css'
 
 const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -27,10 +27,10 @@ function Progresso({ atual, meta, label, referencia }: { atual: number; meta: nu
 
 function Placar({ titulo, meta, inicio, dados }: { titulo: string; meta: number; inicio: string; dados: DadosMissao }) {
   const fim = dados.hoje < MISSAO.fim ? dados.hoje : MISSAO.fim
-  const r = realizadoMissao(dados.vendas, inicio, fim)
+  const r = realizadoPlacaresMissao(dados.vendas, inicio, fim)
   return <section className="missao-placar" aria-label={titulo}>
     <div className="missao-kicker"><Target size={15} aria-hidden="true" />{titulo}</div>
-    <p className="missao-meta">{money(meta)}</p><p className="missao-muted">Todas as marcas · todas as origens</p>
+    <p className="missao-meta">{money(meta)}</p><p className="missao-muted">Marcas · todas as origens</p>
     <div className="missao-receita"><span>Receita realizada</span><strong>{money(r.receita)}</strong></div>
     {inicio === MISSAO.inicio ? <>
       <div className="missao-pacing-track"><Progresso atual={r.receita} meta={meta} label={`Atingimento: ${titulo}`} /><i style={{ left: `${pacingTrimestre(dados.hoje) * 100}%` }} aria-hidden="true" /></div>
@@ -152,7 +152,7 @@ export function MissaoPainel({ dados }: { dados: DadosMissao }) {
       <p>Metas mensais de MQL, SQL e SAL calculadas apenas nesta página pelo funil inverso, a partir da soma das metas de vendas cadastradas para os Closers da marca no mês. SAL = vendas ÷ taxa SAL → Venda; SQL = SAL ÷ taxa SQL → SAL; MQL = SQL ÷ taxa MQL → SQL. Cada etapa é arredondada para cima antes da anterior. Não descontamos as vendas realizadas da meta mensal. Cadastro ausente ou incompleto mantém os três alvos pendentes; zero explícito é respeitado, sem repetir outubro nos meses seguintes.</p>
       <p>Taxas entre etapas do print, aprovadas em 20/10: Inpot 23% / 39% / 20%; Eletrovias 10% / 36% / 28%; Lisô Laser 15% / 30% / 28%, respectivamente MQL → SQL / SQL → SAL / SAL → Venda. São referências de planejamento, não conversões observadas no CRM. A âncora direta MQL → Venda e as antigas metas fixas MQL não entram no cálculo. As configurações comerciais e as metas das outras páginas não são alteradas.</p>
       <p>MQL realizado usa leads do mês da base Marketing, com a classificação e deduplicação dos KPIs do dashboard. Na linha de Marketing entram os MQLs vinculados por ID a uma negociação da mesma marca com Fonte Macro Inbound. A meta é o investimento mensal projetado dividido pelo CP-MQL meta, arredondado ao inteiro mais próximo. CP-MQL realizado é investimento dividido pelos MQLs; sem MQL não é calculável. Metas de custo preservadas: Inpot R$ 220, Eletrovias R$ 37 e Lisô Laser R$ 300. Consultas continuam sequenciais, limitadas e exclusivas desta página, sem novas leituras para a projeção.</p>
-      <p>Receita considera apenas negócios Ganhos, pela data da venda em Brasília. Soma o valor de cada contrato uma vez por ciclo, sem multiplicar por unidades. Unidades seguem o dashboard de Vendas: quantidade informada ou uma unidade quando não preenchida/válida.</p>
+      <p>Os placares anual e trimestral excluem Odonto Legacy e Scale Partner, inclusive seus nomes históricos. Receita considera apenas negócios Ganhos, pela data da venda em Brasília. Soma o valor de cada contrato uma vez por ciclo, sem multiplicar por unidades. Unidades seguem o dashboard de Vendas: quantidade informada ou uma unidade quando não preenchida/válida.</p>
       <p>SQL e SAL contam negócios únicos por ciclo que têm a data consolidada da respectiva etapa no mês vigente, até hoje. SQL é reunião agendada. SAL é usada como referência de realizada apenas nesta tela; não substitui Diagnóstico. Não contamos reentradas nem somamos eventos de handoff SDR–Closer. Negócios criados antes do mês também entram se avançaram ou venderam nele.</p>
       <p>CRM: Supabase de Expansão. Investimento: Supabase de Marketing. Leitura sequencial e limitada, sem histórico completo de eventos e sem atualização automática. O cache dura 15 minutos; Atualizar permite nova leitura com intervalo mínimo de um minuto. Falhas e limites não viram zero.</p>
     </details>

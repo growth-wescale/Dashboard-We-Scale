@@ -773,11 +773,18 @@ export interface ScopeOptions {
   closers?: string[]
   /** Tipo de R1. Omitido ou 'todos' = sem restrição; linha sem valor conta como 'Individual'. */
   tipoR1?: TipoR1Filtro
+  /** Origem do agendamento (`origemAgendamentoDe`). Vazio = sem restrição. */
+  origensAgendamento?: string[]
+}
+
+/** Valor do campo "Origem do Agendamento" do negócio; vazio conta como "SDR manual" (Junior, 07/12/2026). */
+export function origemAgendamentoDe(r: Pick<FunnelRow, 'origem_agendamento'>): string {
+  return r.origem_agendamento?.trim() || 'SDR manual'
 }
 
 /** Predicado de escopo reutilizável. Lista vazia = sem restrição. */
 export function buildScopeFilter(opts: ScopeOptions): (r: FunnelRow) => boolean {
-  const { origem, marcas = [], fontes = [], subFontes = [], sdrs = [], closers = [], tipoR1 = 'todos' } = opts
+  const { origem, marcas = [], fontes = [], subFontes = [], sdrs = [], closers = [], tipoR1 = 'todos', origensAgendamento = [] } = opts
   return (r: FunnelRow) => {
     // A view já entrega COALESCE(..., 'Inbound'); o fallback aqui é para a
     // linha nunca sumir dos dois lados do toggle se algum dia vier nula.
@@ -788,6 +795,7 @@ export function buildScopeFilter(opts: ScopeOptions): (r: FunnelRow) => boolean 
     if (sdrs.length && !sdrs.includes(r.nome_sdr ?? '')) return false
     if (closers.length && !closers.includes(r.nome_closer ?? '')) return false
     if (tipoR1 !== 'todos' && (r.tipo_r1 ?? 'Individual') !== tipoR1) return false
+    if (origensAgendamento.length && !origensAgendamento.includes(origemAgendamentoDe(r))) return false
     return true
   }
 }

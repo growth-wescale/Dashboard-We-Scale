@@ -3,6 +3,7 @@ import {
   DEFAULT_VIEW_MODES,
   STAGE_ORDER,
   buildScopeFilter,
+  origemAgendamentoDe,
   cohortKeys,
   conversion,
   countSales,
@@ -935,5 +936,21 @@ describe('SQL do autoagendamento (sql_conta, 07/12/2026)', () => {
   it('Funil Atual: negócio com corte parado na SQL do SDR conta no SQL', () => {
     expect(currentStage({ etapa_funil: 'Reunião Agendada SQL', id_etapa_atual: SDR, marca: 'Odonto Legacy', sdr_sem_credito_desde: '2026-12-09T12:05:00+00:00' })).toBe('Reunião Agendada SQL')
     expect(currentStage({ etapa_funil: 'Reunião Agendada SQL', id_etapa_atual: SDR, marca: 'Odonto Legacy', sdr_sem_credito_desde: null })).toBeNull()
+  })
+})
+
+describe('Origem do agendamento (07/12/2026)', () => {
+  it('vazio conta como "SDR manual"', () => {
+    expect(origemAgendamentoDe({ origem_agendamento: null })).toBe('SDR manual')
+    expect(origemAgendamentoDe({ origem_agendamento: '  ' })).toBe('SDR manual')
+    expect(origemAgendamentoDe({ origem_agendamento: ' Autoagendamento (página) ' })).toBe('Autoagendamento (página)')
+  })
+
+  it('o filtro da barra recorta pela origem, com o vazio em "SDR manual"', () => {
+    const auto = { origem_agendamento: 'Autoagendamento (página)' } as FunnelRow
+    const vazio = { origem_agendamento: null } as FunnelRow
+    expect([auto, vazio].map(buildScopeFilter({ origensAgendamento: ['Autoagendamento (página)'] }))).toEqual([true, false])
+    expect([auto, vazio].map(buildScopeFilter({ origensAgendamento: ['SDR manual'] }))).toEqual([false, true])
+    expect([auto, vazio].map(buildScopeFilter({ origensAgendamento: [] }))).toEqual([true, true])
   })
 })

@@ -161,7 +161,7 @@ interface DrawerState { title: string; subtitle: string; deals: FunnelRow[] }
 export function AnalisePerda() {
   const {
     origem, brandKeys, periodMode, periodValues, ranges, range,
-    fontes, subFontes, sdrs, closers, tipoR1, viewModes,
+    fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento, viewModes,
   } = useSharedFilters()
 
   const marcasSelecionadas = useMemo(
@@ -187,8 +187,8 @@ export function AnalisePerda() {
   const equipe = useEquipeAtiva()
 
   const scope = useMemo(
-    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1 }),
-    [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1],
+    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento }),
+    [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento],
   )
   // Com filtro de SDR, o que veio depois do autoagendamento sai das linhas (recortarCreditoSdr).
   const scoped = useMemo(() => recortarCreditoSdr(rows.filter(scope), sdrs), [rows, scope, sdrs])
@@ -199,10 +199,10 @@ export function AnalisePerda() {
 
   const opcoes = useMemo(
     () => funilFilterOptions({
-      rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1,
+      rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento,
       cohort: viewModes.funnelView === 'cohort', equipe,
     }),
-    [rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, viewModes.funnelView, equipe],
+    [rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento, viewModes.funnelView, equipe],
   )
   const marcasDisponiveis = useMemo(
     () => BRAND_LIST.filter(b => b.marca && opcoes.marcas.includes(b.marca)).map(b => b.key),
@@ -264,6 +264,7 @@ export function AnalisePerda() {
           subFontesDisponiveis={opcoes.subFontes}
           sdrsDisponiveis={opcoes.sdrs}
           closersDisponiveis={opcoes.closers}
+          origensAgendamentoDisponiveis={opcoes.origensAgendamento}
           hideVendasToggle
           hideContagemToggle
         />
@@ -303,6 +304,7 @@ export function AnalisePerda() {
         subFontesDisponiveis={opcoes.subFontes}
         sdrsDisponiveis={opcoes.sdrs}
         closersDisponiveis={opcoes.closers}
+        origensAgendamentoDisponiveis={opcoes.origensAgendamento}
         hideVendasToggle
         hideContagemToggle
       />

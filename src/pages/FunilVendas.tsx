@@ -336,7 +336,7 @@ function DeltaSecundario({ delta, label }: { delta: number | null; label: string
 // ─── FunilVendas ──────────────────────────────────────────────────────────────
 
 export function FunilVendas() {
-  const { origem, brandKeys, periodMode, periodValues, ranges, range, fontes, subFontes, sdrs, closers, tipoR1, viewModes } = useSharedFilters()
+  const { origem, brandKeys, periodMode, periodValues, ranges, range, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento, viewModes } = useSharedFilters()
   const [modo, setModo] = useState<FunnelMode>('performance')
   const [clickedStage, setClickedStage] = useState<StageKey | null>(null)
   const [clickedRepeatStage, setClickedRepeatStage] = useState<StageKey | null>(null)
@@ -422,20 +422,20 @@ export function FunilVendas() {
     [marcasSelecionadas],
   )
   const scope = useMemo(
-    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1 }),
-    [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1],
+    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento }),
+    [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento],
   )
   // Mesmo escopo, mas sem restrição de marca — base pra quebrar KPIs por marca
   // no dropdown do card de Meta.
   const scopeSemMarca = useMemo(
-    () => buildScopeFilter({ origem, fontes, subFontes, sdrs, closers, tipoR1 }),
-    [origem, fontes, subFontes, sdrs, closers, tipoR1],
+    () => buildScopeFilter({ origem, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento }),
+    [origem, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento],
   )
   // Mesmo escopo, sem o filtro de Closer: a LIVE vale para quem a conduziu, não
   // para o `nome_closer` dos negócios dela (ver resumirReunioes).
   const scopeSemCloser = useMemo(
-    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, tipoR1 }),
-    [origem, marcasParaEscopo, fontes, subFontes, sdrs, tipoR1],
+    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, tipoR1, origensAgendamento }),
+    [origem, marcasParaEscopo, fontes, subFontes, sdrs, tipoR1, origensAgendamento],
   )
 
   // `ranges` é a união exata dos períodos selecionados (1 ou vários) — nunca
@@ -488,16 +488,17 @@ export function FunilVendas() {
     () => funilFilterOptions({
       rows, win,
       marcasParaEscopo,
-      fontes, subFontes, sdrs, closers, tipoR1,
+      fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento,
       cohort: viewModes.funnelView === 'cohort', equipe,
     }),
-    [rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, viewModes.funnelView, equipe],
+    [rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento, viewModes.funnelView, equipe],
   )
 
   const fontesDisponiveis = opcoesFiltro.fontes
   const subFontesDisponiveis = opcoesFiltro.subFontes
   const sdrsDisponiveis = opcoesFiltro.sdrs
   const closersDisponiveis = opcoesFiltro.closers
+  const origensAgendamentoDisponiveis = opcoesFiltro.origensAgendamento
   const marcasDisponiveis = useMemo(
     () => BRAND_LIST.filter(b => b.marca && opcoesFiltro.marcas.includes(b.marca)).map(b => b.key),
     [opcoesFiltro.marcas],
@@ -829,6 +830,7 @@ export function FunilVendas() {
           subFontesDisponiveis={subFontesDisponiveis}
           sdrsDisponiveis={sdrsDisponiveis}
           closersDisponiveis={closersDisponiveis}
+          origensAgendamentoDisponiveis={origensAgendamentoDisponiveis}
         />
         <QueryErrorBanner errors={[error]} scope="Visão Macro" />
         <FiltrosObrigatoriosAviso faltando={faltandoObrigatorio} />
@@ -863,6 +865,7 @@ export function FunilVendas() {
         subFontesDisponiveis={subFontesDisponiveis}
         sdrsDisponiveis={sdrsDisponiveis}
         closersDisponiveis={closersDisponiveis}
+        origensAgendamentoDisponiveis={origensAgendamentoDisponiveis}
       />
 
       <QueryErrorBanner errors={[error]} scope="Visão Macro" />

@@ -379,7 +379,7 @@ function SecaoFora({ trilha, fora, mes, cadastro }: {
                   <NegocioCelula idLead={f.idLead} negociacao={f.negociacao} marca={f.marca} gravacoes={gravacoes} />
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{f.nome ?? '(vazio)'}</td>
                   {trilha === 'closer' && <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{f.unidades}</td>}
-                  <td style={{ ...td, minWidth: 280, lineHeight: 1.45 }}>{motivoForaCorrida(trilha, f.nome, mes, cadastro)}</td>
+                  <td style={{ ...td, minWidth: 280, lineHeight: 1.45 }}>{motivoForaCorrida(trilha, f.nome, mes, cadastro, f.autoagendamento)}</td>
                 </tr>
               ))}
             </tbody>

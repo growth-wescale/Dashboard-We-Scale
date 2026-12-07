@@ -88,6 +88,8 @@ interface FilterBarProps {
   sdrsDisponiveis?: string[]
   /** Nomes de Closer presentes nos dados. */
   closersDisponiveis?: string[]
+  /** Origens do agendamento com negócio no recorte (`funilFilterOptions`). */
+  origensAgendamentoDisponiveis?: string[]
   /** Esconde o toggle Negócios×Unidades — página sem conceito de venda fechada (ex.: Análise de Perda). */
   hideVendasToggle?: boolean
   /** Esconde o toggle Deals únicos×Passagens — página cujo evento é terminal único por natureza (ex.: Análise de Perda). */
@@ -96,6 +98,7 @@ interface FilterBarProps {
 
 export function FilterBar({
   extra, marcasDisponiveis, fontesDisponiveis, subFontesDisponiveis, sdrsDisponiveis, closersDisponiveis,
+  origensAgendamentoDisponiveis,
   hideVendasToggle, hideContagemToggle,
 }: FilterBarProps) {
   const {
@@ -108,6 +111,7 @@ export function FilterBar({
     sdrs, setSdrs,
     closers, setClosers,
     tipoR1, setTipoR1,
+    origensAgendamento, setOrigensAgendamento,
     viewModes, setSalesMode, setFunnelView, setEventSource,
     resetFiltros,
   } = useSharedFilters()
@@ -175,6 +179,10 @@ export function FilterBar({
     () => ordenarOpcoes([...new Set([...(closersDisponiveis ?? []), ...closers])]).map(v => ({ value: v, label: v })),
     [closersDisponiveis, closers],
   )
+  const opcoesOrigemAgendamento = useMemo(
+    () => ordenarOpcoes([...new Set([...(origensAgendamentoDisponiveis ?? []), ...origensAgendamento])]).map(v => ({ value: v, label: v })),
+    [origensAgendamentoDisponiveis, origensAgendamento],
+  )
   const opcoesPeriodo: OpcaoPeriodo[] = useMemo(
     () => (periodMode === 'dia' ? [] : opcoesPara(periodMode)),
     [periodMode],
@@ -182,7 +190,7 @@ export function FilterBar({
 
   // Resumo da linha compacta: o recorte que está valendo, sem abrir o painel.
   const faltaObrigatorio = brandKeys.length === 0 || (periodMode !== 'dia' && periodValues.length === 0)
-  const qtdOutrosFiltros = [fontes, subFontes, sdrs, closers].filter(f => f.length > 0).length + (tipoR1 !== 'todos' ? 1 : 0)
+  const qtdOutrosFiltros = [fontes, subFontes, sdrs, closers, origensAgendamento].filter(f => f.length > 0).length + (tipoR1 !== 'todos' ? 1 : 0)
   const resumoMarca = brandKeys.length >= universoMarcas
     ? rotuloTodasMarcas
     : brandKeys.length === 1
@@ -263,6 +271,10 @@ export function FilterBar({
           onChange={setTipoR1}
           options={[{ value: 'todos', label: 'Todos' }, { value: 'Individual', label: 'Individual' }, { value: 'LIVE', label: 'Live' }]}
         />
+      </Field>
+
+      <Field label="Origem do agendamento">
+        <MultiSelect label="Origem do agendamento" options={opcoesOrigemAgendamento} selected={origensAgendamento} onChange={setOrigensAgendamento} />
       </Field>
 
       {!compacto && <div style={{ width: 1, alignSelf: 'stretch', background: 'var(--ws-border)', margin: '0 2px' }} />}

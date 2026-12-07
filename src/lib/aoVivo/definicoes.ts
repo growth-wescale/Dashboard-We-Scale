@@ -21,7 +21,7 @@ export const COLUNAS_VENDAS = [
   'data_agendamento_reuniao_sql', 'data_reuniao_realizada', 'data_no_show',
   'data_sal', 'data_oportunidade', 'data_comite', 'data_pre_contrato',
   'data_venda', 'data_perdido', 'origem_comercial', 'tipo_r1',
-  'data_perda_anterior', 'eh_resgate',
+  'data_perda_anterior', 'eh_resgate', 'origem_agendamento', 'sdr_sem_credito_desde',
 ] as const
 
 /**
@@ -31,7 +31,7 @@ export const COLUNAS_VENDAS = [
  */
 export const COLUNAS_ETAPAS = [
   'id_evento', 'id_deal', 'dia', 'etapa_canonica', 'id_etapa', 'nome_funil',
-  'ciclo', 'rn_deal_etapa_mes', 'marca_deal', 'origem_comercial',
+  'ciclo', 'rn_deal_etapa_mes', 'marca_deal', 'origem_comercial', 'credita_sdr', 'sql_conta',
 ] as const
 
 export type EventoFunil = FunnelEventRow & { id_evento: number; origem_comercial: OrigemComercial | null }

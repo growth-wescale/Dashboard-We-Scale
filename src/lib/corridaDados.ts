@@ -1,6 +1,7 @@
 import { emJanelas, type Janela } from '@/constants/metasCampanhaF1'
 import { saleUnits } from '@/lib/metrics'
 import { ehResgate } from '@/lib/resgate'
+import { sdrCreditado } from '@/lib/creditoSdr'
 import type { RrUnidade, Trilha, VendaUnidade } from '@/lib/corridaPerformance'
 
 /**
@@ -25,6 +26,22 @@ export interface RawRr {
   data_agendamento_reuniao_sql: string | null
   data_reuniao_realizada: string | null
   eh_resgate?: boolean | null
+  /** Corte do autoagendamento: o que vem depois não credita o SDR (`sdrCreditado`). */
+  sdr_sem_credito_desde?: string | null
+}
+
+/** SQL agendado no mês, para o realizado do Grid dos SDRs. */
+export interface RawSql {
+  nome_sdr: string | null
+  data_agendamento_reuniao_sql: string | null
+  sdr_sem_credito_desde?: string | null
+}
+
+/** SAL no mês, para o realizado do Grid dos SDRs. */
+export interface RawSal {
+  nome_sdr: string | null
+  data_sal: string | null
+  sdr_sem_credito_desde?: string | null
 }
 
 /** Venda ganha, como vem de `vw_funil_vendas`. */
@@ -53,6 +70,8 @@ export interface ForaCorrida {
   /** RR realizada (SDR) ou venda (Closer). */
   data: string
   unidades: number
+  /** O lead agendou sozinho: a reunião é depois do corte do crédito do SDR. */
+  autoagendamento?: boolean
 }
 
 function chaveNome(s: string): string {
@@ -75,11 +94,13 @@ export function separarRrs(
   const fora: ForaCorrida[] = []
   for (const r of rrs) {
     if (!r.data_reuniao_realizada || !emJanelas(r.data_reuniao_realizada, janelas)) continue
-    const nome = lookup.get(chaveNome(r.nome_sdr ?? ''))
+    const autoagendamento = !!r.nome_sdr?.trim() && sdrCreditado(r, r.data_reuniao_realizada) === null
+    const nome = autoagendamento ? undefined : lookup.get(chaveNome(r.nome_sdr ?? ''))
     if (!nome) {
       fora.push({
         trilha: 'sdr', idLead: r.id_lead, ciclo: r.ciclo, negociacao: r.nome_negociacao, marca: r.marca,
         nome: r.nome_sdr?.trim() || null, data: r.data_reuniao_realizada, unidades: 1,
+        ...(autoagendamento ? { autoagendamento: true } : {}),
       })
       continue
     }
@@ -132,6 +153,37 @@ export function separarVendas(
     })
   }
   return { unidades, fora }
+}
+
+export interface SdrRealizado {
+  sql: number
+  rr: number
+  sal: number
+}
+
+/**
+ * Realizado de SQL, RR e SAL por SDR canônico (Grid dos SDRs). Cada etapa só
+ * conta para quem leva o crédito na data dela: depois do corte do
+ * autoagendamento, para ninguém.
+ */
+export function agregarRealizadoSdr(
+  rrs: readonly RawRr[],
+  sqls: readonly RawSql[],
+  sals: readonly RawSal[],
+  nomesSdr: readonly string[],
+  janelas?: readonly Janela[],
+): Map<string, SdrRealizado> {
+  const lookup = lookupPilotos(nomesSdr)
+  const map = new Map<string, SdrRealizado>(nomesSdr.map(n => [n, { sql: 0, rr: 0, sal: 0 }]))
+  const conta = (row: Pick<RawRr, 'nome_sdr' | 'sdr_sem_credito_desde'>, data: string | null, campo: keyof SdrRealizado) => {
+    if (!emJanelas(data, janelas)) return
+    const nome = lookup.get(chaveNome(sdrCreditado(row, data) ?? ''))
+    if (nome) map.get(nome)![campo]++
+  }
+  for (const r of sqls) conta(r, r.data_agendamento_reuniao_sql, 'sql')
+  for (const r of rrs) conta(r, r.data_reuniao_realizada, 'rr')
+  for (const r of sals) conta(r, r.data_sal, 'sal')
+  return map
 }
 
 /**

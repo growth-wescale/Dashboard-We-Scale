@@ -387,7 +387,41 @@ export function dealKey(r: { id_lead?: unknown; ciclo?: unknown }): string {
  */
 export function noEscopoDoCiclo(scoped: FunnelRow[]): (e: FunnelEventRow) => boolean {
   const chaves = new Set(scoped.map(r => dealKey(r)))
-  return e => chaves.has(dealKey({ id_lead: e.id_deal, ciclo: e.ciclo }))
+  // Linhas recortadas para o filtro de SDR (autoagendamento): o evento depois do
+  // corte não é da SDR filtrada, então sai — mesmo que o ciclo esteja no escopo.
+  const cortados = new Set(scoped.filter(r => r._cortadoParaSdr).map(r => dealKey(r)))
+  return e => {
+    const k = dealKey({ id_lead: e.id_deal, ciclo: e.ciclo })
+    return chaves.has(k) && !(e.credita_sdr === false && cortados.has(k))
+  }
+}
+
+/** Datas de etapa de uma linha que o recorte de crédito do SDR apaga depois do corte. */
+const CAMPOS_DATA_ETAPA = [...new Set<keyof FunnelRow>([
+  ...(Object.values(STAGE_DATE_FIELD) as (keyof FunnelRow)[]),
+  'data_no_show', 'data_venda', 'data_perdido',
+])]
+
+/**
+ * Autoagendamento com filtro de SDR (07/12/2026): a linha continua no recorte
+ * (o MQL é da SDR), mas tudo que aconteceu a partir de `sdr_sem_credito_desde`
+ * não é dela. Devolve cópias dessas linhas com essas datas em `null` e
+ * `_cortadoParaSdr`, para cards, funil e popups fecharem com a linha da SDR na
+ * tabela. Sem filtro de SDR devolve `rows` como veio (quem não tem SDR não perde nada).
+ */
+export function recortarCreditoSdr(rows: FunnelRow[], sdrs: readonly string[]): FunnelRow[] {
+  if (!sdrs.length) return rows
+  return rows.map(r => {
+    const corte = r.sdr_sem_credito_desde ? Date.parse(r.sdr_sem_credito_desde) : NaN
+    if (Number.isNaN(corte)) return r
+    const copia: FunnelRow = { ...r, _cortadoParaSdr: true }
+    const alvo = copia as unknown as Record<string, unknown>
+    for (const campo of CAMPOS_DATA_ETAPA) {
+      const v = alvo[campo]
+      if (typeof v === 'string' && Date.parse(v) >= corte) alvo[campo] = null
+    }
+    return copia
+  })
 }
 
 /** Ciclos cuja safra (MQL) cai na janela — base do modo coorte. */
@@ -452,6 +486,17 @@ export interface FunnelEventRow {
    * aqui, depois de aplicar a regra — ver eventsInStage.
    */
   rn_deal_etapa_mes?: number | null
+  /**
+   * false = evento do ciclo depois do corte do autoagendamento: não credita o SDR
+   * (ler por `eventoCreditaSdr`). true/nulo = credita como sempre.
+   */
+  credita_sdr?: boolean | null
+  /**
+   * Regra do SQL no autoagendamento (só em ciclo com corte): true = entrada na
+   * "Reunião Agendada SQL" do SDR, que conta como o agendamento; false = entrada
+   * na do Closer que só confirma essa (não conta de novo); nulo = regra de sempre.
+   */
+  sql_conta?: boolean | null
 }
 
 /**
@@ -503,8 +548,16 @@ function idsEtapaObrigatoria(stage: StageKey | null, marca: string | null | unde
   return antesDoCorte ? [ETAPA_SQL_ODONTO_LEGACY] : [ETAPA_SQL_ODONTO_LEGACY, ETAPA_SQL_CLOSER, ETAPA_SQL_SCALE_PARTNER, ETAPA_SQL_FUNIL_TESTE]
 }
 
-/** A etapa não tem trava de funil, ou o id é um dos permitidos para a marca (e o dia, se houver). */
-function etapaPermitida(stage: StageKey | null, idEtapa: string | null | undefined, marca: string | null | undefined, dia?: string | null): boolean {
+/** "Reunião Agendada SQL" do funil do SDR: só conta no ciclo de autoagendamento (sql_conta / corte). */
+const ETAPA_SQL_SDR = '69380917e00ed10014daaa68'
+
+/**
+ * A etapa não tem trava de funil, ou o id é um dos permitidos para a marca (e o dia, se houver).
+ * `sqlConta` (do banco, só em ciclo de autoagendamento) decide antes da trava:
+ * true conta, false não conta, nulo segue a regra de sempre.
+ */
+function etapaPermitida(stage: StageKey | null, idEtapa: string | null | undefined, marca: string | null | undefined, dia?: string | null, sqlConta?: boolean | null): boolean {
+  if (stage === 'Reunião Agendada SQL' && sqlConta != null) return sqlConta
   const ids = idsEtapaObrigatoria(stage, marca, dia)
   return !ids || (!!idEtapa && ids.includes(idEtapa))
 }
@@ -520,10 +573,13 @@ function etapaPermitida(stage: StageKey | null, idEtapa: string | null | undefin
  * do funil macro — mesma regra que `eventsInStage` aplica no histórico.
  */
 export function currentStage(
-  row: Pick<FunnelRow, 'etapa_funil' | 'id_etapa_atual'> & Partial<Pick<FunnelRow, 'marca'>>,
+  row: Pick<FunnelRow, 'etapa_funil' | 'id_etapa_atual'> & Partial<Pick<FunnelRow, 'marca' | 'sdr_sem_credito_desde'>>,
 ): StageKey | null {
   const stage = resolveStage(row.etapa_funil)
   if (!stage) return null
+  // Autoagendamento: o lead agendou sozinho e o negócio está na SQL do SDR esperando
+  // confirmação — já é o agendamento (07/12/2026).
+  if (stage === 'Reunião Agendada SQL' && row.sdr_sem_credito_desde && row.id_etapa_atual === ETAPA_SQL_SDR) return stage
   return etapaPermitida(stage, row.id_etapa_atual, row.marca) ? stage : null
 }
 
@@ -564,7 +620,7 @@ export function eventsInStage(
 
   const elegiveis = events.filter(e => {
     if (resolveStage(e.etapa_canonica) !== alvo) return false
-    if (!etapaPermitida(alvo, e.id_etapa, e.marca_deal, e.dia)) return false
+    if (!etapaPermitida(alvo, e.id_etapa, e.marca_deal, e.dia, e.sql_conta)) return false
     if (cohort) {
       if (!cohort.has(dealKey({ id_lead: e.id_deal, ciclo: e.ciclo }))) return false
     } else if (!isInWindow(e.dia, win)) return false
@@ -717,11 +773,18 @@ export interface ScopeOptions {
   closers?: string[]
   /** Tipo de R1. Omitido ou 'todos' = sem restrição; linha sem valor conta como 'Individual'. */
   tipoR1?: TipoR1Filtro
+  /** Origem do agendamento (`origemAgendamentoDe`). Vazio = sem restrição. */
+  origensAgendamento?: string[]
+}
+
+/** Valor do campo "Origem do Agendamento" do negócio; vazio conta como "SDR manual" (Junior, 07/12/2026). */
+export function origemAgendamentoDe(r: Pick<FunnelRow, 'origem_agendamento'>): string {
+  return r.origem_agendamento?.trim() || 'SDR manual'
 }
 
 /** Predicado de escopo reutilizável. Lista vazia = sem restrição. */
 export function buildScopeFilter(opts: ScopeOptions): (r: FunnelRow) => boolean {
-  const { origem, marcas = [], fontes = [], subFontes = [], sdrs = [], closers = [], tipoR1 = 'todos' } = opts
+  const { origem, marcas = [], fontes = [], subFontes = [], sdrs = [], closers = [], tipoR1 = 'todos', origensAgendamento = [] } = opts
   return (r: FunnelRow) => {
     // A view já entrega COALESCE(..., 'Inbound'); o fallback aqui é para a
     // linha nunca sumir dos dois lados do toggle se algum dia vier nula.
@@ -732,6 +795,7 @@ export function buildScopeFilter(opts: ScopeOptions): (r: FunnelRow) => boolean 
     if (sdrs.length && !sdrs.includes(r.nome_sdr ?? '')) return false
     if (closers.length && !closers.includes(r.nome_closer ?? '')) return false
     if (tipoR1 !== 'todos' && (r.tipo_r1 ?? 'Individual') !== tipoR1) return false
+    if (origensAgendamento.length && !origensAgendamento.includes(origemAgendamentoDe(r))) return false
     return true
   }
 }

@@ -126,3 +126,18 @@ describe('dealNaJanela', () => {
     expect(dealNaJanela({ data_novo_mql: '2026-07-01T12:00:00Z' } as unknown as FunnelRow, win, false)).toBe(false)
   })
 })
+
+describe('funilFilterOptions — origem do agendamento', () => {
+  it('lista só origens com negócio no recorte, vazio como "SDR manual", e cruza com os outros filtros', () => {
+    const rows = [
+      row({ marca: 'Odonto Legacy', origem_agendamento: 'Autoagendamento (página)' }),
+      row({ marca: 'Inpot', origem_agendamento: null }),
+      row({ marca: 'Viva', origem_agendamento: 'Bot WhatsApp', data_novo_mql: '2026-03-10' }), // fora da janela
+    ]
+    const tudo = funilFilterOptions({ rows, win, ...base, cohort: false })
+    expect(tudo.origensAgendamento.sort()).toEqual(['Autoagendamento (página)', 'SDR manual'])
+    expect(funilFilterOptions({ rows, win, ...base, marcasParaEscopo: ['Inpot'], cohort: false }).origensAgendamento).toEqual(['SDR manual'])
+    // escolher a origem restringe as marcas
+    expect(funilFilterOptions({ rows, win, ...base, origensAgendamento: ['Autoagendamento (página)'], cohort: false }).marcas).toEqual(['Odonto Legacy'])
+  })
+})

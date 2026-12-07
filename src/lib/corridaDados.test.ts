@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { limitesDoMes, separarRrs, separarVendas, type RawRr, type RawVenda } from './corridaDados'
+import { agregarRealizadoSdr, limitesDoMes, separarRrs, separarVendas, type RawRr, type RawVenda } from './corridaDados'
 
 const rr = (extra: Partial<RawRr>): RawRr => ({
   id_lead: 'd1', ciclo: 1, nome_negociacao: 'Negócio', nome_sdr: 'Sarah Padilha', fonte_macro: 'Inbound',
@@ -67,5 +67,30 @@ describe('resgate vindo da view', () => {
   it('eh_resgate da linha vira resgate da unidade (RR e venda)', () => {
     expect(separarRrs([rr({ ciclo: 2, eh_resgate: true })], ['Sarah Padilha']).unidades[0].resgate).toBe(true)
     expect(separarRrs([rr({ ciclo: 2, eh_resgate: false })], ['Sarah Padilha']).unidades[0].resgate).toBe(false)
+  })
+})
+
+describe('autoagendamento (07/12/2026): o que vem depois do corte não pontua para a SDR', () => {
+  const corte = '2026-12-09T12:05:00Z'
+  const cortada = rr({
+    id_lead: 'auto', sdr_sem_credito_desde: corte,
+    data_novo_mql: '2026-12-09T12:00:00Z', data_agendamento_reuniao_sql: '2026-12-09T12:06:00Z',
+    data_reuniao_realizada: '2026-12-11T15:00:00Z',
+  })
+
+  it('a RR realizada vira "não pontuou" marcada como autoagendamento', () => {
+    const { unidades, fora } = separarRrs([cortada], ['Sarah Padilha'])
+    expect(unidades).toEqual([])
+    expect(fora.map(f => [f.idLead, f.nome, f.autoagendamento])).toEqual([['auto', 'Sarah Padilha', true]])
+  })
+
+  it('SQL, RR e SAL do ciclo cortado não entram no realizado da SDR; os outros entram', () => {
+    const sqls = [
+      { nome_sdr: 'Sarah Padilha', data_agendamento_reuniao_sql: '2026-12-09T12:06:00Z', sdr_sem_credito_desde: corte },
+      { nome_sdr: 'Sarah Padilha', data_agendamento_reuniao_sql: '2026-12-10T12:00:00Z', sdr_sem_credito_desde: null },
+    ]
+    const sals = [{ nome_sdr: 'Sarah Padilha', data_sal: '2026-12-12T15:00:00Z', sdr_sem_credito_desde: corte }]
+    const real = agregarRealizadoSdr([cortada, rr({ id_lead: 'outro', data_reuniao_realizada: '2026-12-11T15:00:00Z' })], sqls, sals, ['Sarah Padilha'])
+    expect(real.get('Sarah Padilha')).toEqual({ sql: 1, rr: 1, sal: 0 })
   })
 })

@@ -49,6 +49,17 @@ function vivoNoRecorte(r: FunnelRow, win: PeriodWindow | null): boolean {
   return true
 }
 
+/**
+ * Etapa corrente para a visão: `currentStage`, menos quando a linha foi
+ * recortada para o filtro de SDR (`recortarCreditoSdr`) e a data da etapa
+ * corrente sumiu — o deal chegou nela depois do autoagendamento, não é da SDR.
+ */
+function etapaAtualNaVisao(r: FunnelRow): StageKey | null {
+  const etapa = currentStage(r)
+  if (etapa && r._cortadoParaSdr && !r[STAGE_DATE_FIELD[etapa]]) return null
+  return etapa
+}
+
 const diasDesde = (iso: string | null | undefined, agora: number): number | null => {
   if (!iso) return null
   const t = new Date(iso).getTime()
@@ -75,7 +86,7 @@ export function computeEtapaAtual(
   for (const r of rows) {
     if (!vivoNoRecorte(r, win)) continue
 
-    const etapa = currentStage(r)
+    const etapa = etapaAtualNaVisao(r)
     if (!etapa) continue
 
     const b = buckets.get(etapa) ?? { etapa: [], andamento: [], deals: 0 }
@@ -109,6 +120,6 @@ export function dealsInEtapaAtual(
   win: PeriodWindow | null,
 ): StageDeal[] {
   return rows
-    .filter(r => vivoNoRecorte(r, win) && currentStage(r) === stage)
+    .filter(r => vivoNoRecorte(r, win) && etapaAtualNaVisao(r) === stage)
     .map(row => ({ row, dataEtapa: row[STAGE_DATE_FIELD[stage]] }))
 }

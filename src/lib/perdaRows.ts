@@ -10,6 +10,7 @@
  */
 
 import type { FunnelRow } from '@/lib/funnelTypes'
+import { sdrCreditado } from '@/lib/creditoSdr'
 import type { PeriodWindow, ViewModes, StageKey } from '@/lib/metrics'
 import { rowsInLoss, countStage, resolveStage, STAGE_ORDER, stageOwnerRole, IDS_ETAPA_SQL } from '@/lib/metrics'
 import { EX_INTEGRANTES, nomeNaVisao } from '@/lib/equipe'
@@ -255,7 +256,8 @@ export function computeResponsaveis(perdas: FunnelRow[], equipe?: ReadonlySet<st
   const bucket = new Map<string, { nome: string; camada: 'SDR' | 'Closer' | '—'; deals: FunnelRow[] }>()
   for (const p of perdas) {
     const camada: 'SDR' | 'Closer' | '—' = camadaDaPerda(p)
-    const nomeDeal = (camada === 'SDR' ? p.nome_sdr : camada === 'Closer' ? p.nome_closer : null)?.trim()
+    // Autoagendamento: perda em etapa SDR depois do corte não é da SDR (fica como negócio sem SDR).
+    const nomeDeal = (camada === 'SDR' ? sdrCreditado(p, p.data_perdido) : camada === 'Closer' ? p.nome_closer : null)?.trim()
     if (!nomeDeal) continue
     const nome = nomeNaVisao(nomeDeal, equipe)
     const chave = `${camada}|${nome}`

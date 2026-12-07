@@ -92,3 +92,18 @@ describe('filtro Novo × Resgate', () => {
     expect(filtrarStageDeals([mesmoDia], { ...EMPTY_STAGE_DEALS_FILTERS, tipo: ['Novo'] })).toHaveLength(1)
   })
 })
+
+describe('autoagendamento (07/12/2026): SDR do popup é o creditado na data da etapa', () => {
+  const corte = '2026-12-09T12:05:00Z'
+  const depois: StageDeal = { row: { marca: 'Odonto Legacy', nome_sdr: 'Sarah', sdr_sem_credito_desde: corte } as FunnelRow, dataEtapa: '2026-12-11T15:00:00Z' }
+  const antes: StageDeal = { row: { marca: 'Odonto Legacy', nome_sdr: 'Sarah', sdr_sem_credito_desde: corte } as FunnelRow, dataEtapa: '2026-12-09T12:00:00Z' }
+
+  it('depois do corte o negócio não tem SDR (sai da opção e do filtro)', () => {
+    expect(opcoesCruzadas([depois], EMPTY_STAGE_DEALS_FILTERS).sdr).toEqual([])
+    expect(filtrarStageDeals([depois], { ...EMPTY_STAGE_DEALS_FILTERS, sdr: ['Sarah'] })).toHaveLength(0)
+  })
+
+  it('antes do corte continua com a SDR', () => {
+    expect(opcoesCruzadas([antes], EMPTY_STAGE_DEALS_FILTERS).sdr).toEqual(['Sarah'])
+  })
+})

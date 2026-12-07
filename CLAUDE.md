@@ -117,6 +117,7 @@ RD Station CRM ──webhook──> processar_deal_evento() ──> deal_snapsho
 | `vw_closer_reunioes` | 1 linha por reunião gravada no MeetRox: tipo (R1–R5 ou sem tipo), Closer no padrão de nome do RD, duração, nota da IA, link da gravação + marca/origem/fonte/SDR do negócio vinculado (via `vw_funil_vendas`). Base do bloco "Reuniões no MeetRox" (Performance › Closer), onde a gravação que é sessão de LIVE conta como R1 (`marcarLives`, no cliente). Ver `docs/sql/2026-10-01-closer-reunioes-meetrox.sql` |
 | `vw_reuniao_live` | 1 linha por negócio/ciclo de LIVE (R1 em grupo) com Diagnóstico desde 01/11/2026, ligado à gravação do MeetRox que foi a R1 dele: a **primeira** gravação de Closer com o e-mail do negócio nos convidados, até 14 dias antes do Diagnóstico. Para negócio marcado LIVE, a primeira gravação **em grupo** (convidados de 2+ negócios) vem antes. A gravação só é sessão de LIVE se for a R1 de ≥1 negócio com `tipo_r1 = 'LIVE'` (o título não decide). `call_id` nulo = sem gravação. Base da linha "em N reuniões · M de LIVE". Fora do `dash_*`. Ver `docs/sql/2026-11-24-reuniao-live.sql` |
 | `vw_deal_gravacoes` | 1 linha por (negócio, gravação do MeetRox): só reunião de venda (o conjunto de `vw_closer_reunioes`), ligada pelo vínculo do MeetRox (`coalesce(id_deal, crm_deal_id)`) ou pelo e-mail do negócio nos convidados; `eh_live` = sessão de LIVE em `vw_reuniao_live`. Base da coluna "Gravações" dos pop-ups de deal. Ver `docs/sql/2026-11-24-deal-gravacoes.sql` |
+| `vw_ciclo_autoagendamento` | 1 linha por (negócio, ciclo) em que o lead agendou sozinho a partir de 01/12/2026: `corte_sdr` (instante a partir do qual o SDR perde o crédito), `origem`, `fonte_corte` (`pagina_criou`/`evento`/`sql_sdr`) e `primeira_sql_sdr`. Alimenta `vw_funil_vendas.sdr_sem_credito_desde` e `vw_funil_etapas_v2.credita_sdr`/`sql_conta`. Ver "Autoagendamento" na seção 4 e `docs/sql/2026-12-07-origem-agendamento.sql` |
 | `vw_deal_origem_comercial` | 1 linha por deal: `Inbound` ou `Prospecção Ativa`. Agregado direto de `deal_eventos`, não passa pela cadeia cara de `vw_deal_ciclo`. `atribuicao_manual.origem_override` tem prioridade sobre a regra — ver seção "Inbound × Prospecção Ativa" |
 | `vw_repasse_taxa` | 1 linha por versão × marca do **repasse da taxa de franquia** (% que fica com a We Scale; o resto vai pra marca). Tabelas `repasse_taxa_versao`/`repasse_taxa_marca`, imutáveis. Ver regra "Repasse da taxa de franquia" na seção 4 |
 
@@ -131,6 +132,8 @@ novo.
 - `origem_comercial` — motor comercial do negócio: `Prospecção Ativa` se **qualquer** evento dele aconteceu nesse funil, `Inbound` caso contrário. **Não confundir com `fonte_macro`**, que tem um valor de mesmo nome mas é outra dimensão — ver seção "Inbound × Prospecção Ativa" abaixo
 - `quantidade_unidades` — quantidade de franquias do produto anexado ao deal no RD. Disponível em **qualquer** etapa/status (não só Ganho); **0 quando o deal não tem produto cadastrado ainda** — não confundir com `saleUnits()` (`metrics.ts`), que floora em 1 pro toggle de vendas e pra toda contagem de venda da Campanha de Metas — cards, Metas por Marca e Corrida (venda fechada sem produto ainda conta como 1 unidade vendida)
 - `tipo_r1` — tipo da R1 do negócio: `LIVE` (R1 em grupo, começou na Eletrovias em nov/2026) ou `Individual`. Vem do campo "Tipo de R1" do RD CRM (`6af3226d307c22002371c944`, obrigatório na Reunião Agendada SQL do Closer e nas etapas seguintes desde ~10/11/2026), lido em `payload->>'Tipo de R1'`. **Vale o que está no campo do RD: `LIVE` → LIVE, qualquer outra coisa (inclusive vazio) → `Individual`** (regra na view, 17/11). Não há trava de marca nem de data: negócio de outra marca marcado LIVE no RD vira LIVE (em 24/11, 1 da Odonto Legacy, provável erro de preenchimento). Grão é o deal (snapshot): vale para todos os ciclos dele
+- `origem_agendamento` — campo "Origem do Agendamento" do RD (`payload->>'Origem do Agendamento'`, cru): quem agendou a R1 ("SDR manual", "Autoagendamento (página)", "Bot WhatsApp", "Consultor IA", "Closer direto", "Não identificado"). **Vazio conta como "SDR manual"** (`origemAgendamentoDe`, decisão do Junior em 07/12). Grão é o deal (snapshot). Mudança do campo vira evento `mudanca_origem_agendamento` (`event_fields_config`)
+- `sdr_sem_credito_desde` — instante a partir do qual o SDR perde o crédito do ciclo (autoagendamento). Ler por `sdrCreditado(row, data)` (`src/lib/creditoSdr.ts`); nos eventos, `credita_sdr` (`eventoCreditaSdr`). Nunca comparar à mão
 - `ciclo` / `eh_reciclagem` / `eh_ciclo_atual` — um deal perdido e reciclado tem várias linhas
 - `eh_resgate` / `data_perda_anterior` — **resgate = negócio perdido e reaberto num dia (Brasília) diferente do dia da perda** (decisão do Junior em 17/11/2026): `ciclo > 1` e dia do início do ciclo (`data_criacao_negociacao`) posterior ao dia da perda que fechou o ciclo anterior (`data_perda_anterior`, lida de `vw_deal_ciclo_enriquecido`). Reabertura no mesmo dia da perda **não** é resgate, mesmo quando o banco abre ciclo novo (negócio perdido de novo em outro dia). Ciclo > 1 sem perda anterior conta como resgate. Fonte Macro "Resgate" de ciclo 1 não é resgate. No código, ler sempre por `ehResgate()` (`src/lib/resgate.ts`): pop-ups de deal (selo, leadtimes, filtro) e os 2 pts da Corrida usam a mesma função
 
@@ -550,6 +553,26 @@ na tabela de SDR, 1 para cada SDR que tinha negócio nela. Negócio LIVE sem gra
 vira "LIVE estimada" (Closer + dia do Diagnóstico). A linha só aparece quando
 Reuniões ≠ Diagnósticos.
 
+**Autoagendamento: o SDR não leva o crédito** (desde 07/12/2026, vale de 01/12/2026
+em diante, nunca antes). Quando o lead agenda sozinho (Origem do Agendamento =
+"Autoagendamento (página)", "Bot WhatsApp" ou "Consultor IA"), tudo que acontece no
+ciclo **a partir do agendamento** sai do SDR (SQL, Diagnóstico, SAL, No Show, venda,
+perda em etapa SDR) e vai para "Sem SDR" nas tabelas por pessoa; o que veio antes (o
+MQL de um lead que a SDR já trabalhava) continua dela. Quando a própria página criou o
+negócio, o corte é o início do ciclo (o MQL também sai). O instante é calculado no
+banco (`vw_ciclo_autoagendamento`): página que criou o negócio → início do ciclo;
+senão o evento `mudanca_origem_agendamento` (ou a entrada na SQL do SDR a ±5 min, se
+vier antes); senão a 1ª entrada na SQL do SDR do ciclo atual. Com filtro de SDR na
+barra, `recortarCreditoSdr` apaga das linhas as datas depois do corte, para cards,
+funil, Atual e pop-ups fecharem com a linha da pessoa. A Corrida de Performance também
+segue (RR de autoagendamento "não pontua", com o motivo no extrato).
+
+**No autoagendamento, o SQL conta no agendamento.** Nesse ciclo a entrada na "Reunião
+Agendada SQL" do **SDR** conta como SQL (`sql_conta = true`), e a passagem para a do
+Closer que só confirma não conta de novo (`sql_conta = false`); reagendamento depois
+de No Show conta normalmente. No Funil Atual, negócio com corte parado na SQL do SDR
+conta no SQL. Nos outros ciclos a trava de sempre ("só no funil do Closer") não muda.
+
 **Período em curso termina hoje**, não no último dia. Senão o mês corrente
 compete com meses fechados e todo indicador parece em queda.
 
@@ -659,6 +682,7 @@ src/components/corrida/PontosDoNegocio.tsx  link "pontos" nos 4 pop-ups de negó
 | Vendas | Negócios × Unidades |
 | Deals criados no período | Off = data da etapa · On = safra de MQL |
 | Contagem | Deals únicos × Passagens |
+| Origem do agendamento | `origem_agendamento` (vazio = "SDR manual"), multi-seleção. Opções vêm dos dados, cruzadas com os outros filtros. Recorta o negócio inteiro |
 | Tipo de R1 | Todos × Individual × Live (`tipo_r1`). Recorta o negócio inteiro: com Live o funil só mostra negócios de R1 em LIVE, desde o MQL. Também restringe as opções dos outros filtros. Não se aplica ao bloco do MeetRox |
 
 Modos do card do funil: **Performance** (volume que passou no período,
@@ -1026,6 +1050,31 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-07 — Origem do agendamento: autoagendamento não credita o SDR
+
+Pedido do Junior, junto com a criação de negócio pela página de agendamento da VSL do
+Odonto Legacy (`agendadiretalegacy_multistep`; desenho em
+`docs/superpowers/specs/2026-12-07-agenda-direta-odonto-legacy-design.md`). Regras na
+seção 4 ("Autoagendamento") e o filtro na seção 5.
+
+**Banco** (`docs/sql/2026-12-07-origem-agendamento.sql`): `event_fields_config` passa a
+registrar "Origem do Agendamento"; view nova `vw_ciclo_autoagendamento`;
+`vw_funil_vendas` + `origem_agendamento`, `sdr_sem_credito_desde` (e
+`data_agendamento_reuniao_sql` na entrada da SQL do SDR nesses ciclos);
+`vw_funil_etapas_v2` + `credita_sdr`, `sql_conta`; `dash_colunas` com as 4 colunas, na
+mesma transação do `dash_sincronizar(true)`. Backups em `_backup_viewdefs`
+(`*_pre_origem_agendamento_20261207`). Conferido: ciclos antes de dezembro com md5 de
+SDR/agendamento idêntico ao de antes; `vw_funil_etapas_v2` igual linha a linha à
+definição antiga; só 1 linha mudou (o autoagendamento da Oral Unic de 05/12, SQL na
+entrada da SQL do SDR). Custo: +130 ms em `vw_funil_vendas` e +150 ms em
+`vw_funil_etapas_v2`, só no `dash_sincronizar`.
+
+**Front:** `src/lib/creditoSdr.ts` (`sdrCreditado`, `eventoCreditaSdr`); `buildSdrRows`,
+Corrida (`separarRrs`, `agregarRealizadoSdr` em `corridaDados.ts`), "Perda por
+responsável", pop-up de etapa (gráfico e filtro "Por SDR"), Atual/Aging e o recorte com
+filtro de SDR (`recortarCreditoSdr` nas 4 páginas). Filtro "Origem do agendamento" na
+barra (`origemAgendamentoDe`, `funilFilterOptions`).
 
 ### 2026-11-24 (4) — Reuniões no MeetRox: LIVE conta como R1
 

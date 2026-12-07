@@ -40,7 +40,7 @@ import type { PessoasBreakdown } from '@/components/ui/MetaBreakdownDrawer'
 import type { MetaAgregada } from '@/hooks/useMetasPerformance'
 import { funilFilterOptions } from '@/lib/funilFilterOptions'
 import {
-  buildScopeFilter, cohortKeys, countStage, countStageEvents, countSales, noEscopoDoCiclo, sumRevenue, toWindow,
+  buildScopeFilter, cohortKeys, countStage, countStageEvents, countSales, noEscopoDoCiclo, recortarCreditoSdr, sumRevenue, toWindow,
   rowsInStage, rowsInLoss, dealsInStage, mqlWord, stageLabel, etapasDaMarca,
 } from '@/lib/metrics'
 import type { StageKey, StageDeal } from '@/lib/metrics'
@@ -559,7 +559,7 @@ function ConversoesCard({ titulo, linhas, nota }: { titulo: string; linhas: Conv
 // ─── Página ────────────────────────────────────────────────────────────────
 
 export function PerformanceVendas() {
-  const { origem, brandKeys, periodMode, periodValues, ranges, range, fontes, subFontes, sdrs, closers, tipoR1, viewModes } = useSharedFilters()
+  const { origem, brandKeys, periodMode, periodValues, ranges, range, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento, viewModes } = useSharedFilters()
   // "MQL" no Inbound, "Lead" na Prospecção Ativa — ver mqlWord em metrics.ts.
   const mqlLbl = mqlWord(origem)
 
@@ -589,10 +589,11 @@ export function PerformanceVendas() {
   const { data: reunioesBase, loading: reunioesLoading, error: reunioesError } = useReunioesCloser()
 
   const scope = useMemo(
-    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1 }),
-    [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1],
+    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento }),
+    [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento],
   )
-  const scoped = useMemo(() => rows.filter(scope), [rows, scope])
+  // Com filtro de SDR, o que veio depois do autoagendamento sai das linhas (recortarCreditoSdr).
+  const scoped = useMemo(() => recortarCreditoSdr(rows.filter(scope), sdrs), [rows, scope, sdrs])
   // `ranges` é a união exata dos períodos selecionados — nunca `range`.
   const win = useMemo(
     () => toWindow(null, null, ranges.map(r => ({ from: r.start, to: r.end }))),
@@ -622,10 +623,10 @@ export function PerformanceVendas() {
 
   const opcoes = useMemo(
     () => funilFilterOptions({
-      rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1,
+      rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento,
       cohort: viewModes.funnelView === 'cohort', equipe,
     }),
-    [rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, viewModes.funnelView, equipe],
+    [rows, win, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1, origensAgendamento, viewModes.funnelView, equipe],
   )
   const marcasDisponiveis = useMemo(
     () => BRAND_LIST.filter(b => b.marca && opcoes.marcas.includes(b.marca)).map(b => b.key),
@@ -649,10 +650,10 @@ export function PerformanceVendas() {
   // para quem conduziu, então as sessões olham o recorte sem o filtro de Closer.
   const [reunioesAberto, setReunioesAberto] = useState(false)
   const scopeSemCloser = useMemo(
-    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, tipoR1 }),
-    [origem, marcasParaEscopo, fontes, subFontes, sdrs, tipoR1],
+    () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, tipoR1, origensAgendamento }),
+    [origem, marcasParaEscopo, fontes, subFontes, sdrs, tipoR1, origensAgendamento],
   )
-  const scopedSemCloser = useMemo(() => rows.filter(scopeSemCloser), [rows, scopeSemCloser])
+  const scopedSemCloser = useMemo(() => recortarCreditoSdr(rows.filter(scopeSemCloser), sdrs), [rows, scopeSemCloser, sdrs])
   const resumoReunioes = useMemo(() => resumirReunioes({
     eventos, rows: scopedSemCloser, lives, win, modes: viewModes, opts: evOpts,
     optsSessao: {
@@ -1059,6 +1060,7 @@ export function PerformanceVendas() {
           subFontesDisponiveis={opcoes.subFontes}
           sdrsDisponiveis={opcoes.sdrs}
           closersDisponiveis={opcoes.closers}
+          origensAgendamentoDisponiveis={opcoes.origensAgendamento}
         />
         <QueryErrorBanner errors={[rowsError, metasError, reunioesError]} scope="Performance" />
         <FiltrosObrigatoriosAviso faltando={faltandoObrigatorio} />
@@ -1093,6 +1095,7 @@ export function PerformanceVendas() {
         subFontesDisponiveis={opcoes.subFontes}
         sdrsDisponiveis={opcoes.sdrs}
         closersDisponiveis={opcoes.closers}
+        origensAgendamentoDisponiveis={opcoes.origensAgendamento}
       />
 
       <QueryErrorBanner errors={[rowsError, metasError, reunioesError]} scope="Performance" />

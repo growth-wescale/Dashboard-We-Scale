@@ -5,6 +5,7 @@ import type { MembroRoster } from '@/hooks/useRosterVendas'
 import type { MetaAgregada } from '@/hooks/useMetasPerformance'
 import { findMeta } from '@/hooks/useMetasPerformance'
 import { EX_INTEGRANTES, SEM_RESPONSAVEL } from '@/lib/equipe'
+import { eventoCreditaSdr, sdrCreditado } from '@/lib/creditoSdr'
 
 export type GrupoLinha = 'ex-integrantes' | 'sem-responsavel'
 
@@ -72,6 +73,24 @@ function eventosPorCiclo(
     out.set(k, (out.get(k) ?? 0) + 1)
   }
   return out
+}
+
+/**
+ * Mesma contagem, separada pelo crédito do SDR (autoagendamento, 07/12/2026):
+ * `com` = eventos que creditam o SDR do ciclo; `sem` = depois do corte, vão
+ * para "Sem SDR".
+ */
+function eventosPorCicloSdr(
+  c: ContagemPorEvento, stage: StageKey, win: PeriodWindow,
+): { com: Map<string, number>; sem: Map<string, number> } {
+  const com = new Map<string, number>()
+  const sem = new Map<string, number>()
+  for (const e of eventsInStage(c.eventos, stage, win, c.modes, c.opts)) {
+    const k = dealKey({ id_lead: e.id_deal, ciclo: e.ciclo })
+    const alvo = eventoCreditaSdr(e) ? com : sem
+    alvo.set(k, (alvo.get(k) ?? 0) + 1)
+  }
+  return { com, sem }
 }
 
 /**
@@ -145,34 +164,47 @@ export function buildSdrRows(
 ): SdrRow[] {
   const linhaDe = classificador(roster, ['SDR', 'SDR/Closer'])
   const ev = contagem && {
-    sql: eventosPorCiclo(contagem, 'Reunião Agendada SQL', win),
-    rr: eventosPorCiclo(contagem, 'Diagnóstico', win),
-    sal: eventosPorCiclo(contagem, 'SAL', win),
-    noShow: eventosPorCiclo(contagem, 'No Show', win),
+    sql: eventosPorCicloSdr(contagem, 'Reunião Agendada SQL', win),
+    rr: eventosPorCicloSdr(contagem, 'Diagnóstico', win),
+    sal: eventosPorCicloSdr(contagem, 'SAL', win),
+    noShow: eventosPorCicloSdr(contagem, 'No Show', win),
   }
-  const bucket = new Map<string, { mql: number; sql: number; rr: number; sal: number; noShow: number; reunioes?: number }>()
+  type Contas = { mql: number; sql: number; rr: number; sal: number; noShow: number; reunioes?: number }
+  const bucket = new Map<string, Contas>()
   const nomeOriginal = new Map<string, string>()
+  const linha = (nomeCru: string | null | undefined): Contas => {
+    const nome = nomeCru?.trim() || undefined
+    const normalized = linhaDe.chave(nome)
+    const cur = bucket.get(normalized) ?? { mql: 0, sql: 0, rr: 0, sal: 0, noShow: 0 }
+    bucket.set(normalized, cur)
+    if (!nomeOriginal.has(normalized)) nomeOriginal.set(normalized, nomeDaLinha(normalized, nome, SEM_RESPONSAVEL.sdr))
+    return cur
+  }
 
   for (const r of rows) {
     if (r.status_atual === 'Excluído') continue
-    const nome = r.nome_sdr?.trim()
-    const normalized = linhaDe.chave(nome)
-    const cur = bucket.get(normalized) ?? { mql: 0, sql: 0, rr: 0, sal: 0, noShow: 0 }
-    if (isInWindow(r.data_novo_mql, win)) cur.mql++
+    // A linha do SDR do ciclo existe mesmo zerada (acompanha a meta). Cada etapa vai
+    // para quem leva o crédito NAQUELE instante: depois do corte do autoagendamento,
+    // "Sem SDR" (sdrCreditado / credita_sdr).
+    linha(r.nome_sdr)
+    const naData = (data: string | null, campo: 'mql' | 'sql' | 'rr' | 'sal' | 'noShow') => {
+      if (isInWindow(data, win)) linha(sdrCreditado(r, data))[campo]++
+    }
+    naData(r.data_novo_mql, 'mql')
     if (ev) {
       const k = dealKey(r)
-      cur.sql += ev.sql.get(k) ?? 0
-      cur.rr += ev.rr.get(k) ?? 0
-      cur.sal += ev.sal.get(k) ?? 0
-      cur.noShow += ev.noShow.get(k) ?? 0
+      for (const campo of ['sql', 'rr', 'sal', 'noShow'] as const) {
+        const com = ev[campo].com.get(k) ?? 0
+        const sem = ev[campo].sem.get(k) ?? 0
+        if (com) linha(r.nome_sdr)[campo] += com
+        if (sem) linha(null)[campo] += sem
+      }
     } else {
-      if (isInWindow(r.data_agendamento_reuniao_sql, win)) cur.sql++
-      if (isInWindow(r.data_reuniao_realizada, win)) cur.rr++
-      if (isInWindow(r.data_sal, win)) cur.sal++
-      if (isInWindow(r.data_no_show, win)) cur.noShow++
+      naData(r.data_agendamento_reuniao_sql, 'sql')
+      naData(r.data_reuniao_realizada, 'rr')
+      naData(r.data_sal, 'sal')
+      naData(r.data_no_show, 'noShow')
     }
-    bucket.set(normalized, cur)
-    if (!nomeOriginal.has(normalized)) nomeOriginal.set(normalized, nomeDaLinha(normalized, nome, SEM_RESPONSAVEL.sdr))
   }
   somarReunioes(reunioesPorPessoa, bucket, nomeOriginal, linhaDe.chave,
     () => ({ mql: 0, sql: 0, rr: 0, sal: 0, noShow: 0 }), SEM_RESPONSAVEL.sdr)

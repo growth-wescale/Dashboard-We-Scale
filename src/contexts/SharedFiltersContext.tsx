@@ -123,6 +123,9 @@ interface SharedFilters {
   /** Tipo de R1 (Individual × LIVE). 'todos' = sem restrição. */
   tipoR1: TipoR1Filtro
   setTipoR1: (t: TipoR1Filtro) => void
+  /** Origem do agendamento (vazio do RD = "SDR manual"). Vazio = sem restrição. */
+  origensAgendamento: string[]
+  setOrigensAgendamento: (o: string[]) => void
 
   viewModes: ViewModes
   setSalesMode: (m: SalesMode) => void
@@ -177,6 +180,7 @@ export function SharedFiltersProvider({ children }: { children: ReactNode }) {
   const [sdrs, setSdrs] = usePersisted('sdrs', isStringArray, [])
   const [closers, setClosers] = usePersisted('closers', isStringArray, [])
   const [tipoR1, setTipoR1] = usePersisted<TipoR1Filtro>('tipoR1', oneOf(TIPOS_R1_FILTRO), 'todos')
+  const [origensAgendamento, setOrigensAgendamento] = usePersisted('origensAgendamento', isStringArray, [])
 
   const [salesMode, setSalesMode] = usePersisted<SalesMode>(
     'salesMode', oneOf(['deals', 'units'] as const), DEFAULT_VIEW_MODES.salesMode,
@@ -224,7 +228,8 @@ export function SharedFiltersProvider({ children }: { children: ReactNode }) {
     setSdrs([])
     setClosers([])
     setTipoR1('todos')
-  }, [setOrigem, setBrandKeys, setPeriodModeRaw, setPeriodValuesRaw, setFontes, setSubFontes, setSdrs, setClosers, setTipoR1])
+    setOrigensAgendamento([])
+  }, [setOrigem, setBrandKeys, setPeriodModeRaw, setPeriodValuesRaw, setFontes, setSubFontes, setSdrs, setClosers, setTipoR1, setOrigensAgendamento])
 
   const value = useMemo<SharedFilters>(() => ({
     origem, setOrigem,
@@ -237,12 +242,14 @@ export function SharedFiltersProvider({ children }: { children: ReactNode }) {
     sdrs, setSdrs,
     closers, setClosers,
     tipoR1, setTipoR1,
+    origensAgendamento, setOrigensAgendamento,
     viewModes: { salesMode, funnelView, eventSource },
     setSalesMode, setFunnelView, setEventSource,
     resetFiltros,
   }), [
     origem, setOrigem, brandKeys, setBrandKeys, periodMode, setPeriodMode, periodValues, setPeriodValuesRaw,
     ranges, range, setRangeDia, fontes, setFontes, subFontes, setSubFontes, sdrs, setSdrs, closers, setClosers, tipoR1, setTipoR1,
+    origensAgendamento, setOrigensAgendamento,
     salesMode, funnelView, eventSource, setSalesMode, setFunnelView, setEventSource,
     resetFiltros,
   ])

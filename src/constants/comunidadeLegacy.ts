@@ -50,12 +50,13 @@ export const COMUNIDADE_LEGACY_ATUAL: ComunidadeLegacy = {
   duplicados: { leads: 12, pico: '1 pessoa se cadastrou 5x' },
 }
 
-// Total ativo confirmado por Gabriel em 30/11/2026. O perfil continua sendo
+// Fechamento de novembro confirmado por Gabriel em 07/12/2026: 162 membros.
+// Substitui a informação preliminar de 243 em 30/11. O perfil continua sendo
 // a amostra de outubro; não inferir composição ou evolução diária dos membros.
 export const COMUNIDADE_LEGACY_NOVEMBRO: ComunidadeLegacy = {
   ...COMUNIDADE_LEGACY_OUTUBRO,
   ate: '30/11',
-  total: 243,
+  total: 162,
 }
 
 export function comunidadeLegacyDoMes(monthKey: string): ComunidadeLegacy {

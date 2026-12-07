@@ -7295,3 +7295,8 @@ linhas sintéticas por mês/marca para reproduzir os agregados, sem contatos
 ou dados de produção no PR. 1.325 testes, build, lint dos arquivos alterados
 e renderização local conferidos. Preparação em branch isolada, sem publicação,
 RD ou fatos DW; prévia WhatsApp preservada aguardando Maicon. Merge pelo usuário.
+
+
+### 2026-12-07 — Fechamento de novembro da comunidade Legacy (prévia)
+
+Total de novembro corrigido de 243 para 162 membros conforme confirmação de Gabriel em 07/12; corte permanece 30/11. O export Zoom reenviado é idêntico ao anterior (SHA-256 `35f5e5d74b14680b703cf467127818b9d23ce29b5a7c16e91192763172ec953b`): quatro lives 05/12/19/26 de novembro com 6/9/8/8 presenças externas, acumulados 6/14/16/20, 20 únicos e 6 recorrentes. Reconexões e internos confirmados excluídos; sessão de 27/11 permanece fora. Somente dados agregados no código. Histórico de outubro preservado; a fonte compartilhada também atualiza o denominador do custo/membro, sem alterar investimento ou fórmula. Testes focados de presença e MTD (6), renderização estática do componente, TypeScript, lint dos arquivos alterados e build aprovados. Inspeção visual não realizada: ferramenta do navegador bloqueada antes da abertura por erro no caminho do workspace. Preparação isolada da prévia WhatsApp; sem publicação, RD, fatos DW ou Vendas.

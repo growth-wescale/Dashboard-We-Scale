@@ -38,7 +38,7 @@ describe('Presença nas lives de Legacy', () => {
     const html = renderToStaticMarkup(createElement(ComunidadeLegacyPanel, {
       data: comunidadeLegacyDoMes('2026-11'), accent: '#7f0c72', inicio: '2026-11-01', fim: '2026-11-30',
     }))
-    expect(html).toContain('>243</span>')
+    expect(html).toContain('>162</span>')
     expect(html).toContain('>20</dd>')
     expect(html).toContain('>6</dd>')
     expect(html).toContain('26/11/2026')
@@ -60,7 +60,7 @@ describe('Presença nas lives de Legacy', () => {
     const novembro = renderToStaticMarkup(createElement(ComunidadeLegacyPanel, {
       data: comunidadeLegacyDoMes('2026-11'), accent: '#7f0c72', inicio: '2026-11-01', fim: '2026-11-23',
     }))
-    expect(novembro).toContain('>243</span>')
+    expect(novembro).toContain('>162</span>')
     expect(novembro).toContain('30/11')
     expect(novembro).toContain('relatório até 30/11/2026')
     expect(novembro).toContain('Presença nas lives')

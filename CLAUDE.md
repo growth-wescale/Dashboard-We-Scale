@@ -291,7 +291,10 @@ sem filtro; formato legado `leads[]`, identificador em
   valor na conversão), **GET confere a etapa**, PUT com Data/Status/Closer/Tipo da R1, anotação e
   tarefas de confirmação (ligação 1 h depois, dentro do expediente; WhatsApp na véspera às 18h e 2 h
   antes; `agendamento.ts`). Sem COF nem e-mail D0. Negócio que não mudou de etapa = `extras_erro`
-  `'etapa: …'` + alerta no Teams, e o Reprocessar refaz como mover. Lead que já agendou pela página e
+  `'etapa: …'` + alerta no Teams, e o Reprocessar refaz como mover. **Antes de mover ou anotar, a
+  função lê o negócio no RD** (`revisarAcao`; o espelho atrasa minutos): apagado ou fechado → cria
+  outro; já na Reunião Agendada SQL ou em outro funil (ex.: o SDR passou para o Closer) → só anota,
+  sem trazer de volta nem sobrescrever a origem. O registro guarda a ação que aconteceu de fato. Lead que já agendou pela página e
   converte no formulário do Legacy → `duplicado` ("lead já agendou pela página") e anotação no negócio
   que existe, sem 2º negócio. **`deal_stage_id` vai na raiz do corpo do PUT**: dentro de `deal` o RD
   responde 200 e não move. Os `campo_*` da regra (nomes `cf_` da página para data, status, link, ID e
@@ -943,6 +946,13 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 8. Pendências conhecidas
 
+- [ ] **Agendamento direto (07/12/2026): congelar o corte do crédito do SDR.** `vw_ciclo_autoagendamento`
+  decide pelo valor ATUAL de "Origem do Agendamento": se alguém trocar a Origem de um negócio criado ou
+  movido pela página (ou ele for perdido e reagendado pelo SDR num ciclo novo), o ciclo da página volta
+  a creditar o SDR. Proposta: gravar o corte numa tabela quando ele é decidido e nunca desfazer. Também
+  aberto: formulário e página do mesmo lead com segundos de diferença podem criar um 2º negócio (travas
+  diferentes por regra), e os `campo_*` da regra 67 esperam a 1ª conversão real da página
+
 - [ ] **Teste Kebabs: segmentação "kebabs_multistep" no RD Marketing.** Deu deal duplicado em
   19/11 (ver histórico). O fluxo foi desativado; se alguém criar outro fluxo de "Criar Negociação"
   em cima dessa lista ou da conversão, todo lead da Kebabs volta a virar dois deals. O deal da
@@ -1102,6 +1112,12 @@ aceita a mudança pela API (sem questionário). Sem COF/e-mail D0. No "só anota
 WhatsApp da data antiga continuam abertos (a SDR ajusta). Regra de teste desligada (id 68); os
 negócios "TESTE agenda direta E2E A/B/C (apagar)" (`6b171815c07ddf001d873d96`,
 `6b17181515470f001d3f97ed`, `6b171816c07ddf001d873db1`) ficam para apagar no RD.
+
+**Revisão final** (revisor novo): a função passou a conferir no RD antes de mover ou anotar (v15;
+`funil_esperado` na SQL), testado de verdade com a regra de teste. Ficaram de fora, por serem raros:
+formulário e página do mesmo lead com segundos de diferença (pode criar 2º negócio) e o corte do
+crédito decidido pelo valor atual do campo (se alguém trocar a Origem de um negócio da página, o
+ciclo volta a creditar o SDR; o time não deve trocar a Origem de negócio da página). Seção 8.
 
 **No ar:** regra 67 `Odonto Legacy · agenda direta` (ativa; time da marca `Odonto Scale`, Sarah
 100%; campanha e responsável padrão da regra 64). Os nomes `cf_` da página (data, status, link, ID e

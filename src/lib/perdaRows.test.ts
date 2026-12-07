@@ -181,6 +181,17 @@ describe('computeResponsaveis', () => {
     expect(porNome.get('Xayane')).toMatchObject({ camada: 'SDR', qtd: 1 })
   })
 
+  it('autoagendamento: perda em etapa SDR depois do corte não fica com a SDR (como negócio sem SDR)', () => {
+    const perdas = [
+      r({ id_lead: 'a', status_atual: 'Perdido', etapa_funil: 'No Show', nome_sdr: 'Sarah Padilha',
+        sdr_sem_credito_desde: '2026-12-09T12:05:00Z', data_perdido: '2026-12-15T15:00:00Z' }),
+      r({ id_lead: 'b', status_atual: 'Perdido', etapa_funil: 'Contato Efetivo', nome_sdr: 'Sarah Padilha',
+        sdr_sem_credito_desde: '2026-12-20T12:05:00Z', data_perdido: '2026-12-15T15:00:00Z' }), // perdeu antes do corte
+    ]
+    const resps = computeResponsaveis(perdas)
+    expect(resps.map(x => [x.nome, x.camada, x.qtd, x.deals.map(d => d.id_lead)])).toEqual([['Sarah Padilha', 'SDR', 1, ['b']]])
+  })
+
   it('mesma pessoa perdendo como SDR e como Closer vira duas linhas', () => {
     const perdas = [
       r({ id_lead: 'a', status_atual: 'Perdido', etapa_funil: 'No Show', nome_sdr: 'Bruna', nome_closer: 'Bruna' }),

@@ -40,7 +40,7 @@ import type { PessoasBreakdown } from '@/components/ui/MetaBreakdownDrawer'
 import type { MetaAgregada } from '@/hooks/useMetasPerformance'
 import { funilFilterOptions } from '@/lib/funilFilterOptions'
 import {
-  buildScopeFilter, cohortKeys, countStage, countStageEvents, countSales, noEscopoDoCiclo, sumRevenue, toWindow,
+  buildScopeFilter, cohortKeys, countStage, countStageEvents, countSales, noEscopoDoCiclo, recortarCreditoSdr, sumRevenue, toWindow,
   rowsInStage, rowsInLoss, dealsInStage, mqlWord, stageLabel, etapasDaMarca,
 } from '@/lib/metrics'
 import type { StageKey, StageDeal } from '@/lib/metrics'
@@ -592,7 +592,8 @@ export function PerformanceVendas() {
     () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1 }),
     [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1],
   )
-  const scoped = useMemo(() => rows.filter(scope), [rows, scope])
+  // Com filtro de SDR, o que veio depois do autoagendamento sai das linhas (recortarCreditoSdr).
+  const scoped = useMemo(() => recortarCreditoSdr(rows.filter(scope), sdrs), [rows, scope, sdrs])
   // `ranges` é a união exata dos períodos selecionados — nunca `range`.
   const win = useMemo(
     () => toWindow(null, null, ranges.map(r => ({ from: r.start, to: r.end }))),
@@ -652,7 +653,7 @@ export function PerformanceVendas() {
     () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, tipoR1 }),
     [origem, marcasParaEscopo, fontes, subFontes, sdrs, tipoR1],
   )
-  const scopedSemCloser = useMemo(() => rows.filter(scopeSemCloser), [rows, scopeSemCloser])
+  const scopedSemCloser = useMemo(() => recortarCreditoSdr(rows.filter(scopeSemCloser), sdrs), [rows, scopeSemCloser, sdrs])
   const resumoReunioes = useMemo(() => resumirReunioes({
     eventos, rows: scopedSemCloser, lives, win, modes: viewModes, opts: evOpts,
     optsSessao: {

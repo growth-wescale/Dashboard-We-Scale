@@ -9,6 +9,7 @@ import { nf, money } from '@/lib/format'
 import { BarList, CelulasDatasDeal, COLS_DATAS_DEAL, LinkLinhaDoTempo, StatusBadge, cell, fmtData, fmtDuracao, diasDesde, breakdownPorCategoria, totaisDeals, LinhaTotal, CelulasLeadtime, COLS_LEADTIME, SeloResgate } from './dealDrawerShared'
 import { MultiSelect, labelStyle } from './MultiSelect'
 import { useStageDealsFilters, EMPTY_STAGE_DEALS_FILTERS, filtrarStageDeals } from './useStageDealsFilters'
+import { sdrCreditado } from '@/lib/creditoSdr'
 import type { StageDealsFilters } from './useStageDealsFilters'
 import { LinkPontosCorrida } from '@/components/corrida/PontosDoNegocio'
 import { useGravacoesDeal } from '@/hooks/useGravacoesDeal'
@@ -98,7 +99,7 @@ export function StageDealsPanel({ deals, stage, accent, f, leadtimeCols = false,
   )
   const porResponsavel = useMemo(
     () => breakdownPorCategoria(
-      dealsSemFiltroResp, d => (ownerRole === 'closer' ? d.row.nome_closer : d.row.nome_sdr), () => accent,
+      dealsSemFiltroResp, d => (ownerRole === 'closer' ? d.row.nome_closer : sdrCreditado(d.row, d.dataEtapa)), () => accent,
       nome => nomeNaVisao(nome, equipe),
     ),
     [dealsSemFiltroResp, accent, ownerRole, equipe],

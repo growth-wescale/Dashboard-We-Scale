@@ -36,7 +36,7 @@ import { funilFilterOptions } from '@/lib/funilFilterOptions'
 import {
   STAGE_ORDER, buildScopeFilter, etapasDaMarca, cohortKeys, countSales, countStage,
   mqlWord, stageLabel,
-  countStageEvents, dealsInStage, groupRepeatedDeals, isSale, noEscopoDoCiclo, repeatedDealsInStage,
+  countStageEvents, dealsInStage, groupRepeatedDeals, isSale, noEscopoDoCiclo, recortarCreditoSdr, repeatedDealsInStage,
   rowsInLoss, rowsInStage, sumRevenue, toWindow,
 } from '@/lib/metrics'
 import type { RepeatedDealGroup, StageDeal, StageKey } from '@/lib/metrics'
@@ -468,10 +468,11 @@ export function FunilVendas() {
   )
 
   /** Deals do escopo — marca, fonte e sub-fonte, seja o filtro do servidor ou do cliente. */
-  const scoped = useMemo(() => rows.filter(scope), [rows, scope])
+  // Com filtro de SDR, o que veio depois do autoagendamento sai das linhas (recortarCreditoSdr).
+  const scoped = useMemo(() => recortarCreditoSdr(rows.filter(scope), sdrs), [rows, scope, sdrs])
   /** Mesmo recorte, sem restrição de marca — usado só pra quebra por marca. */
-  const scopedSemMarca = useMemo(() => rows.filter(scopeSemMarca), [rows, scopeSemMarca])
-  const scopedSemCloser = useMemo(() => rows.filter(scopeSemCloser), [rows, scopeSemCloser])
+  const scopedSemMarca = useMemo(() => recortarCreditoSdr(rows.filter(scopeSemMarca), sdrs), [rows, scopeSemMarca, sdrs])
+  const scopedSemCloser = useMemo(() => recortarCreditoSdr(rows.filter(scopeSemCloser), sdrs), [rows, scopeSemCloser, sdrs])
 
   // Opções dos filtros de Marca, Fonte e Sub-fonte: cada lista reflete os
   // DEMAIS filtros já ativos (origem já vem no fetch) + a janela de período,

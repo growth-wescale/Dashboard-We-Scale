@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildSdrRows, buildCloserRows } from '@/lib/performanceRows'
-import { DEFAULT_VIEW_MODES, countSales, toWindow, type FunnelEventRow } from '@/lib/metrics'
+import { DEFAULT_VIEW_MODES, countSales, countStage, countStageEvents, noEscopoDoCiclo, recortarCreditoSdr, toWindow, type FunnelEventRow } from '@/lib/metrics'
 import type { FunnelRow } from '@/lib/funnelTypes'
 import type { MembroRoster } from '@/hooks/useRosterVendas'
 import type { MetaAgregada } from '@/hooks/useMetasPerformance'
@@ -336,5 +336,73 @@ describe('reuniões por pessoa (LIVE)', () => {
     const rows = [r({ nome_sdr: 'Sarah Padilha', nome_closer: 'Douglas', data_reuniao_realizada: '2026-11-10' })]
     expect(buildSdrRows(rows, nov, [], rosterLive).every(l => l.reunioes === undefined)).toBe(true)
     expect(buildCloserRows(rows, nov, [], rosterLive).every(l => l.reunioes === undefined)).toBe(true)
+  })
+})
+
+describe('autoagendamento: crédito do SDR por etapa (07/12/2026)', () => {
+  const dez = toWindow(null, null, [{ from: '2026-12-01', to: '2026-12-31' }])
+  const rosterSarah: MembroRoster[] = [{ nome: 'Sarah Padilha', cargo: 'SDR', foto: null, ativo: true }]
+  const SQL_SDR = '69380917e00ed10014daaa68'
+  const corte = '2026-12-09T12:05:00+00:00'
+  const linha = r({
+    id_lead: 'a', nome_sdr: 'Sarah Padilha', sdr_sem_credito_desde: corte,
+    data_novo_mql: '2026-12-09T12:00:00+00:00',
+    data_agendamento_reuniao_sql: '2026-12-09T12:06:00+00:00',
+    data_reuniao_realizada: '2026-12-11T15:00:00+00:00',
+    data_sal: '2026-12-12T15:00:00+00:00',
+  })
+  const ev = (etapa: string, dia: string, credita_sdr: boolean, id_etapa = 'qualquer', sql_conta: boolean | null = null): FunnelEventRow => ({
+    id_deal: 'a', ciclo: 1, dia, etapa_canonica: etapa, id_etapa, nome_funil: 'SDR', rn_deal_etapa_mes: 1, credita_sdr, sql_conta,
+  })
+  const eventos = [
+    ev('Reunião Agendada SQL', '2026-12-09', false, SQL_SDR, true),
+    ev('Diagnóstico', '2026-12-11', false),
+    ev('SAL', '2026-12-12', false),
+  ]
+  const modes = DEFAULT_VIEW_MODES
+  const sem = (out: ReturnType<typeof buildSdrRows>, nome: string) => out.find(x => x.nome === nome)
+
+  it('pela contagem por evento: MQL fica com a SDR, o resto vai para "Sem SDR"', () => {
+    const out = buildSdrRows([linha], dez, [], rosterSarah, { eventos, modes })
+    expect(sem(out, 'Sarah Padilha')).toMatchObject({ mql: 1, sql: 0, rr: 0, sal: 0 })
+    expect(sem(out, 'Sem SDR')).toMatchObject({ mql: 0, sql: 1, rr: 1, sal: 1 })
+  })
+
+  it('pela data da linha: mesma divisão', () => {
+    const out = buildSdrRows([linha], dez, [], rosterSarah)
+    expect(sem(out, 'Sarah Padilha')).toMatchObject({ mql: 1, sql: 0, rr: 0, sal: 0 })
+    expect(sem(out, 'Sem SDR')).toMatchObject({ mql: 0, sql: 1, rr: 1, sal: 1 })
+  })
+
+  it('ciclo sem corte: tudo com a SDR, como sempre', () => {
+    const semCorte = { ...linha, sdr_sem_credito_desde: null }
+    const evSemCorte = eventos.map(e => ({ ...e, credita_sdr: true, sql_conta: null, id_etapa: e.id_etapa === SQL_SDR ? '69b1badfe1def700137f1b89' : e.id_etapa }))
+    const out = buildSdrRows([semCorte], dez, [], rosterSarah, { eventos: evSemCorte, modes })
+    expect(sem(out, 'Sarah Padilha')).toMatchObject({ mql: 1, sql: 1, rr: 1, sal: 1 })
+    expect(sem(out, 'Sem SDR')).toBeUndefined()
+  })
+
+  it('com o filtro da SDR, os cards fecham com a linha dela', () => {
+    const recorte = recortarCreditoSdr([linha], ['Sarah Padilha'])
+    const noEscopo = noEscopoDoCiclo(recorte)
+    const sarah = sem(buildSdrRows(recorte, dez, [], rosterSarah, { eventos, modes, opts: { extra: noEscopo } }), 'Sarah Padilha')!
+    expect(countStage(recorte, 'MQL', dez, modes)).toBe(sarah.mql)
+    expect(countStageEvents(eventos, 'Reunião Agendada SQL', dez, modes, noEscopo)).toBe(sarah.sql)
+    expect(countStageEvents(eventos, 'Diagnóstico', dez, modes, noEscopo)).toBe(sarah.rr)
+    expect(countStageEvents(eventos, 'SAL', dez, modes, noEscopo)).toBe(sarah.sal)
+    expect(sarah).toMatchObject({ mql: 1, sql: 0, rr: 0, sal: 0 })
+  })
+
+  it('recortarCreditoSdr: sem filtro de SDR devolve as mesmas linhas; com filtro apaga só o que veio depois do corte', () => {
+    const rows = [linha]
+    expect(recortarCreditoSdr(rows, [])).toBe(rows)
+    const [c] = recortarCreditoSdr(rows, ['Sarah Padilha'])
+    expect(c).not.toBe(linha)
+    expect(c._cortadoParaSdr).toBe(true)
+    expect(c.data_novo_mql).toBe(linha.data_novo_mql)
+    expect(c.data_agendamento_reuniao_sql).toBeNull()
+    expect(c.data_reuniao_realizada).toBeNull()
+    expect(c.data_sal).toBeNull()
+    expect(linha.data_sal).not.toBeNull() // não muda o original
   })
 })

@@ -1,4 +1,5 @@
 import { marcaLabel } from '@/constants/brands'
+import { sdrCreditado } from '@/lib/creditoSdr'
 import { MES_INICIO_CAMPANHA, nomeDoMes } from '@/constants/metasCampanhaF1'
 import { toLocalDate } from '@/lib/dateUtils'
 import { marcaTemFaixa, normalizarFonte, type Lancamento, type Trilha } from '@/lib/corridaPerformance'
@@ -167,7 +168,9 @@ export function motivoForaCorrida(
   nome: string | null | undefined,
   mes: string,
   cadastro: readonly PessoaCadastro[],
+  autoagendamento = false,
 ): string {
+  if (trilha === 'sdr' && autoagendamento) return 'O lead agendou sozinho (autoagendamento): a reunião não pontua para a SDR.'
   const quem = nome?.trim()
   if (!quem) {
     return trilha === 'sdr'
@@ -199,6 +202,8 @@ export interface NegocioCorrida {
   data_venda: string | null
   /** Resgate (`ehResgate`); só muda o texto do pop-up. */
   eh_resgate?: boolean | null
+  /** Corte do autoagendamento (`sdrCreditado`): a RR depois dele não pontua para a SDR. */
+  sdr_sem_credito_desde?: string | null
 }
 
 /** Lançamentos e pilotos de UM mês inteiro da Corrida. */
@@ -253,6 +258,9 @@ function situacao(
   const l = lancamentos.find(x => x.idLead === row.id_lead && x.ciclo === row.ciclo)
   if (l) return { tipo: 'pontuou', mes, lancamento: l, totalPessoaMes: totalDoMes(lancamentos, l.nome) }
   const nome = trilha === 'sdr' ? row.nome_sdr : row.nome_closer
+  if (trilha === 'sdr' && nome?.trim() && sdrCreditado(row, data) === null) {
+    return { tipo: 'nao_pontuou', motivo: motivoForaCorrida(trilha, nome, mes, cadastro, true) }
+  }
   const pilotos = trilha === 'sdr' ? dados.pilotosSdr : dados.pilotosCloser
   if (!nome?.trim() || !ehPiloto(pilotos, nome)) {
     return { tipo: 'nao_pontuou', motivo: motivoForaCorrida(trilha, nome, mes, cadastro) }

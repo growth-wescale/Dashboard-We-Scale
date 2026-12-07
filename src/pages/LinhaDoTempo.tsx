@@ -11,7 +11,7 @@ import { MultiSelect, labelStyle } from '@/components/ui/MultiSelect'
 import { useSharedFilters } from '@/contexts/SharedFiltersContext'
 import { useFunilVendas } from '@/hooks/useFunilVendas'
 import { useEquipeAtiva } from '@/hooks/useRosterVendas'
-import { buildScopeFilter, stageLabel, toWindow } from '@/lib/metrics'
+import { buildScopeFilter, recortarCreditoSdr, stageLabel, toWindow } from '@/lib/metrics'
 import { montarKanban } from '@/lib/timeline/kanban'
 import { funilFilterOptions, dealNaJanela } from '@/lib/funilFilterOptions'
 import { parseIdDeal } from '@/lib/rd'
@@ -95,10 +95,11 @@ export function LinhaDoTempo() {
   const lista = useMemo(() => {
     const t = semAcento(termo.trim())
     return rows
-      .filter(r => r.eh_ciclo_atual && scope(r) && dealNaJanela(r, win, cohort))
+      // Com filtro de SDR, a janela olha só o que é da SDR (autoagendamento: recortarCreditoSdr).
+      .filter(r => r.eh_ciclo_atual && scope(r) && dealNaJanela(recortarCreditoSdr([r], sdrs)[0], win, cohort))
       .filter(r => status.length === 0 || status.includes(r.status_atual ?? ''))
       .filter(r => !t || semAcento(r.nome_negociacao ?? '').includes(t))
-  }, [rows, scope, win, cohort, termo, status])
+  }, [rows, scope, sdrs, win, cohort, termo, status])
   const colunas = useMemo(() => montarKanban(lista, agora), [lista, agora])
   useEffect(() => { setLimites({}) }, [termo, scope, win, cohort, status])
 

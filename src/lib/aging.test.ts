@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { computeEtapaAtual, dealsInEtapaAtual } from '@/lib/aging'
-import type { PeriodWindow } from '@/lib/metrics'
+import { recortarCreditoSdr, type PeriodWindow } from '@/lib/metrics'
 import type { FunnelRow } from '@/lib/funnelTypes'
 
 const AGORA = new Date('2026-08-14T12:00:00Z').getTime()
@@ -173,5 +173,24 @@ describe('dealsInEtapaAtual', () => {
       fakeRow({ id_lead: 'b', data_novo_mql: '2026-08-03T12:00:00Z' }),
     ]
     expect(dealsInEtapaAtual(rows, 'Contato Efetivo', null).map(d => d.row.id_lead)).toEqual(['a', 'b'])
+  })
+})
+
+describe('autoagendamento com filtro de SDR (07/12/2026)', () => {
+  const SQL_SDR = '69380917e00ed10014daaa68'
+  const auto = fakeRow({
+    id_lead: 'auto', nome_sdr: 'Sarah Padilha', etapa_funil: 'Reunião Agendada SQL', id_etapa_atual: SQL_SDR,
+    data_novo_mql: diasAtras(3), data_contato_efetivo: null, data_agendamento_reuniao_sql: diasAtras(2),
+    sdr_sem_credito_desde: diasAtras(2),
+  })
+
+  it('sem filtro de SDR o negócio aparece no SQL do Atual', () => {
+    expect(computeEtapaAtual([auto], null, AGORA).get('Reunião Agendada SQL')?.deals).toBe(1)
+  })
+
+  it('com o filtro da SDR, a etapa a que chegou depois do corte não é dela', () => {
+    const recorte = recortarCreditoSdr([auto], ['Sarah Padilha'])
+    expect(computeEtapaAtual(recorte, null, AGORA).get('Reunião Agendada SQL')).toBeUndefined()
+    expect(dealsInEtapaAtual(recorte, 'Reunião Agendada SQL', null)).toEqual([])
   })
 })

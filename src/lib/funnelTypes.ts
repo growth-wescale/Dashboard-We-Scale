@@ -62,6 +62,11 @@ export interface FunnelRow {
    * (`src/lib/creditoSdr.ts`), nunca comparar à mão.
    */
   sdr_sem_credito_desde?: string | null
+  /**
+   * Só em memória (`recortarCreditoSdr`), nunca vem da view: com filtro de SDR,
+   * as datas de etapa depois do corte foram apagadas desta cópia da linha.
+   */
+  _cortadoParaSdr?: boolean
   /** Etapa crua do RD; precisa passar por resolveStage() antes de contar. */
   etapa_funil: string | null
   /**

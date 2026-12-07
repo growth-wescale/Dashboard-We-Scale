@@ -387,7 +387,41 @@ export function dealKey(r: { id_lead?: unknown; ciclo?: unknown }): string {
  */
 export function noEscopoDoCiclo(scoped: FunnelRow[]): (e: FunnelEventRow) => boolean {
   const chaves = new Set(scoped.map(r => dealKey(r)))
-  return e => chaves.has(dealKey({ id_lead: e.id_deal, ciclo: e.ciclo }))
+  // Linhas recortadas para o filtro de SDR (autoagendamento): o evento depois do
+  // corte não é da SDR filtrada, então sai — mesmo que o ciclo esteja no escopo.
+  const cortados = new Set(scoped.filter(r => r._cortadoParaSdr).map(r => dealKey(r)))
+  return e => {
+    const k = dealKey({ id_lead: e.id_deal, ciclo: e.ciclo })
+    return chaves.has(k) && !(e.credita_sdr === false && cortados.has(k))
+  }
+}
+
+/** Datas de etapa de uma linha que o recorte de crédito do SDR apaga depois do corte. */
+const CAMPOS_DATA_ETAPA = [...new Set<keyof FunnelRow>([
+  ...(Object.values(STAGE_DATE_FIELD) as (keyof FunnelRow)[]),
+  'data_no_show', 'data_venda', 'data_perdido',
+])]
+
+/**
+ * Autoagendamento com filtro de SDR (07/12/2026): a linha continua no recorte
+ * (o MQL é da SDR), mas tudo que aconteceu a partir de `sdr_sem_credito_desde`
+ * não é dela. Devolve cópias dessas linhas com essas datas em `null` e
+ * `_cortadoParaSdr`, para cards, funil e popups fecharem com a linha da SDR na
+ * tabela. Sem filtro de SDR devolve `rows` como veio (quem não tem SDR não perde nada).
+ */
+export function recortarCreditoSdr(rows: FunnelRow[], sdrs: readonly string[]): FunnelRow[] {
+  if (!sdrs.length) return rows
+  return rows.map(r => {
+    const corte = r.sdr_sem_credito_desde ? Date.parse(r.sdr_sem_credito_desde) : NaN
+    if (Number.isNaN(corte)) return r
+    const copia: FunnelRow = { ...r, _cortadoParaSdr: true }
+    const alvo = copia as unknown as Record<string, unknown>
+    for (const campo of CAMPOS_DATA_ETAPA) {
+      const v = alvo[campo]
+      if (typeof v === 'string' && Date.parse(v) >= corte) alvo[campo] = null
+    }
+    return copia
+  })
 }
 
 /** Ciclos cuja safra (MQL) cai na janela — base do modo coorte. */

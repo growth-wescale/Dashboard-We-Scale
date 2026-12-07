@@ -13,7 +13,7 @@ import { SCard, KTile } from '@/components/ui/v2'
 import { useSharedFilters } from '@/contexts/SharedFiltersContext'
 import { useFunilVendas } from '@/hooks/useFunilVendas'
 import { useEquipeAtiva } from '@/hooks/useRosterVendas'
-import { buildScopeFilter, toWindow, mqlWord, stageLabel } from '@/lib/metrics'
+import { buildScopeFilter, recortarCreditoSdr, toWindow, mqlWord, stageLabel } from '@/lib/metrics'
 import type { OrigemComercial, StageKey } from '@/lib/metrics'
 import { funilFilterOptions } from '@/lib/funilFilterOptions'
 import {
@@ -190,7 +190,8 @@ export function AnalisePerda() {
     () => buildScopeFilter({ origem, marcas: marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1 }),
     [origem, marcasParaEscopo, fontes, subFontes, sdrs, closers, tipoR1],
   )
-  const scoped = useMemo(() => rows.filter(scope), [rows, scope])
+  // Com filtro de SDR, o que veio depois do autoagendamento sai das linhas (recortarCreditoSdr).
+  const scoped = useMemo(() => recortarCreditoSdr(rows.filter(scope), sdrs), [rows, scope, sdrs])
   const win = useMemo(
     () => toWindow(null, null, ranges.map(r => ({ from: r.start, to: r.end }))),
     [ranges],

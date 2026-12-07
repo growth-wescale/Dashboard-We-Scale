@@ -101,6 +101,10 @@ describe('motivoForaCorrida', () => {
     expect(motivoForaCorrida('closer', 'Vanessa Daniel', '2026-10-01', cadastro))
       .toBe('Vanessa Daniel não tem meta de Closer em outubro de 2026 (versão das metas em vigor). Só quem tem meta no mês participa da Corrida. No cadastro, Vanessa Daniel está como SDR.')
   })
+  it('autoagendamento: diz que o lead agendou sozinho', () => {
+    expect(motivoForaCorrida('sdr', 'Sarah Padilha', '2026-12-01', cadastro, true))
+      .toBe('O lead agendou sozinho (autoagendamento): a reunião não pontua para a SDR.')
+  })
   it('nome fora do cadastro', () => {
     expect(motivoForaCorrida('sdr', 'Fulano', '2026-09-01', cadastro))
       .toBe('Fulano não está no cadastro de pessoas do time nem tem meta de SDR em setembro de 2026.')
@@ -148,6 +152,12 @@ describe('situação de um negócio no pop-up', () => {
     expect(situacaoSdr(negocio({ id_lead: 'x', nome_sdr: 'Thiago' }), outubro, cadastro).tipo).toBe('nao_pontuou')
     expect(situacaoSdr(negocio({ id_lead: 'x', nome_sdr: null }), outubro, cadastro))
       .toEqual({ tipo: 'nao_pontuou', motivo: 'Negócio sem SDR no RD: a reunião não pontua para ninguém.' })
+  })
+
+  it('autoagendamento: reunião depois do corte não pontua, com o motivo', () => {
+    const n = negocio({ id_lead: 'x', sdr_sem_credito_desde: '2026-10-10T12:00:00Z' })
+    expect(situacaoSdr(n, outubro, cadastro))
+      .toEqual({ tipo: 'nao_pontuou', motivo: 'O lead agendou sozinho (autoagendamento): a reunião não pontua para a SDR.' })
   })
 
   it('motivos da trilha Closer', () => {

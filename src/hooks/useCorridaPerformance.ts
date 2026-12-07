@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabaseVendas } from '@/lib/supabaseVendas'
-import { emJanelas, janelasKey, type Janela } from '@/constants/metasCampanhaF1'
+import { janelasKey, type Janela } from '@/constants/metasCampanhaF1'
 import {
   lancamentosCloser,
   lancamentosSdr,
@@ -11,13 +11,16 @@ import {
   type LinhaTrilha,
 } from '@/lib/corridaPerformance'
 import {
+  agregarRealizadoSdr,
   limitesDoMes,
-  lookupPilotos,
   separarRrs,
   separarVendas,
   type ForaCorrida,
   type RawRr,
+  type RawSal,
+  type RawSql,
   type RawVenda,
+  type SdrRealizado,
 } from '@/lib/corridaDados'
 
 /**
@@ -53,21 +56,12 @@ export interface PilotosCorrida {
   closer: readonly string[]
 }
 
-interface RawSql {
-  nome_sdr: string | null
-  data_agendamento_reuniao_sql: string | null
-}
-interface RawSal {
-  nome_sdr: string | null
-  data_sal: string | null
-}
-
 /** RRs realizadas do mês (Brasília). Também usada pelo pop-up "pontos" de um negócio. */
 export async function fetchRrsCorrida(mesRef: string): Promise<RawRr[]> {
   const { inicio, fim } = limitesDoMes(mesRef)
   const { data, error } = await supabaseVendas
     .from('vw_funil_vendas')
-    .select('id_lead, ciclo, nome_negociacao, nome_sdr, fonte_macro, marca, data_novo_mql, data_agendamento_reuniao_sql, data_reuniao_realizada, eh_resgate')
+    .select('id_lead, ciclo, nome_negociacao, nome_sdr, fonte_macro, marca, data_novo_mql, data_agendamento_reuniao_sql, data_reuniao_realizada, eh_resgate, sdr_sem_credito_desde')
     .gte('data_reuniao_realizada', inicio)
     .lte('data_reuniao_realizada', fim)
   if (error) throw new Error(error.message)
@@ -78,7 +72,7 @@ async function fetchSqls(mesRef: string): Promise<RawSql[]> {
   const { inicio, fim } = limitesDoMes(mesRef)
   const { data, error } = await supabaseVendas
     .from('vw_funil_vendas')
-    .select('nome_sdr, data_agendamento_reuniao_sql')
+    .select('nome_sdr, data_agendamento_reuniao_sql, sdr_sem_credito_desde')
     .gte('data_agendamento_reuniao_sql', inicio)
     .lte('data_agendamento_reuniao_sql', fim)
   if (error) throw new Error(error.message)
@@ -89,7 +83,7 @@ async function fetchSals(mesRef: string): Promise<RawSal[]> {
   const { inicio, fim } = limitesDoMes(mesRef)
   const { data, error } = await supabaseVendas
     .from('vw_funil_vendas')
-    .select('nome_sdr, data_sal')
+    .select('nome_sdr, data_sal, sdr_sem_credito_desde')
     .gte('data_sal', inicio)
     .lte('data_sal', fim)
   if (error) throw new Error(error.message)
@@ -109,11 +103,7 @@ export async function fetchVendasCorrida(mesRef: string): Promise<RawVenda[]> {
   return (data ?? []) as RawVenda[]
 }
 
-export interface SdrRealizado {
-  sql: number
-  rr: number
-  sal: number
-}
+export type { SdrRealizado }
 
 /** Uma trilha pronta: o card (`linhas`), o extrato (`lancamentos`) e o que ficou de fora. */
 export interface TrilhaCorrida {
@@ -132,34 +122,6 @@ export interface UseCorridaPerformanceResult {
   sdrRealizado: Map<string, SdrRealizado>
   loading: boolean
   error: string | null
-}
-
-function agregarRealizadoSdr(
-  rrs: RawRr[],
-  sqls: RawSql[],
-  sals: RawSal[],
-  nomesSdr: readonly string[],
-  janelas?: readonly Janela[],
-): Map<string, SdrRealizado> {
-  const SDR_LOOKUP = lookupPilotos(nomesSdr)
-  const chave = (s: string | null) => (s ?? '').trim().toLowerCase()
-  const map = new Map<string, SdrRealizado>(nomesSdr.map(n => [n, { sql: 0, rr: 0, sal: 0 }]))
-  for (const r of sqls) {
-    if (!emJanelas(r.data_agendamento_reuniao_sql, janelas)) continue
-    const nome = SDR_LOOKUP.get(chave(r.nome_sdr))
-    if (nome) map.get(nome)!.sql++
-  }
-  for (const r of rrs) {
-    if (!emJanelas(r.data_reuniao_realizada, janelas)) continue
-    const nome = SDR_LOOKUP.get(chave(r.nome_sdr))
-    if (nome) map.get(nome)!.rr++
-  }
-  for (const r of sals) {
-    if (!emJanelas(r.data_sal, janelas)) continue
-    const nome = SDR_LOOKUP.get(chave(r.nome_sdr))
-    if (nome) map.get(nome)!.sal++
-  }
-  return map
 }
 
 export function useCorridaPerformance(mesRef: string, pilotos: PilotosCorrida, janelas?: readonly Janela[]): UseCorridaPerformanceResult {

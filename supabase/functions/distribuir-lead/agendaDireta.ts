@@ -11,9 +11,26 @@
 // cada falha vira uma linha em `erros`, sem desfazer o que já foi feito.
 import { dataHoraCurta, lerDataDaR1, notaDoAgendamento, tarefasDeConfirmacao, type TarefaAgendada } from './agendamento.ts'
 import { montarNotaReconversao } from './contato.ts'
-import { atualizarDealNoRd, camposDaEtapa, camposDaR1, criarNotaNoRd, criarTarefaEm, lerDealNoRd, type DealPronto } from './rd.ts'
+import { atualizarDealNoRd, camposDaEtapa, camposDaR1, criarNotaNoRd, criarTarefaEm, lerDealNoRd, type AgendamentoPronto, type DealLido, type DealPronto } from './rd.ts'
 
 export type ResultadoAgenda = { etapaErro: string | null; erros: string[]; avisos: string[] }
+
+/**
+ * A decisão de mover/anotar vem do espelho, que atrasa minutos: confere no RD, na hora, antes de mexer.
+ * Apagado (404) ou fechado → cria outro (o lead não tem negócio aberto); mover de negócio que já está na
+ * etapa de destino ou que saiu do funil esperado (ex.: o SDR passou para o Closer) → só anota.
+ * null = não deu para ler (fica em erro e o Reprocessar tenta de novo).
+ */
+export function revisarAcao(
+  ag: AgendamentoPronto, lido: { ok: boolean; status: number; deal?: DealLido },
+): 'criar' | 'mover' | 'anotar' | null {
+  if (!lido.ok || !lido.deal) return lido.status === 404 ? 'criar' : null
+  if (lido.deal.fechado) return 'criar'
+  if (ag.acao !== 'mover') return 'anotar'
+  if (lido.deal.idEtapa === ag.id_etapa_destino) return 'anotar'
+  if (ag.funil_esperado && lido.deal.idFunil && lido.deal.idFunil !== ag.funil_esperado) return 'anotar'
+  return 'mover'
+}
 
 export async function aplicarAgendamento(
   token: string, deal: DealPronto, idDeal: string, userId: string, atuais: Record<string, string | null>,

@@ -14,7 +14,7 @@
 //       que dispara a automação da COF → rpc distribuicao_marcar_cof
 //   3c. regra de agendamento direto (deal_pronto.agendamento, página da VSL do Odonto Legacy):
 //       criar = POST como acima + mover para a Reunião Agendada SQL do SDR; mover/anotar = negócio
-//       que já existe (lido no RD, dono não muda). Etapa, dados da R1, anotação e tarefas de
+//       que já existe (lido no RD, dono não muda; revisarAcao confere etapa e status no RD antes). Etapa, dados da R1, anotação e tarefas de
 //       confirmação em agendaDireta.ts. 'duplicado' com nota_em = lead que já agendou pela página
 //       converteu de novo: anota no negócio existente
 //   4. erro ou fallback → alerta no Teams; 1 linha em sync_execucao (job distribuir_lead,
@@ -32,7 +32,7 @@
 // atualizada no RD Station CRM") como conversão — sem regra vigente, são ignorados sem log.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { criarDealNoRd, criarNotaNoRd, criarTarefaNoRd, lerDealNoRd, montarCorpoDeal, type DealPronto } from './rd.ts'
-import { aplicarAgendamento } from './agendaDireta.ts'
+import { aplicarAgendamento, revisarAcao } from './agendaDireta.ts'
 import { buscarContatosPorEmail, criarContatoNoDeal, escolherContato, ligarDealAoContato, montarNotaReconversao, type ContatoRd } from './contato.ts'
 import { enviarConversaoCof } from './rdmkt.ts'
 
@@ -104,8 +104,10 @@ async function configInt(sb: Sb, chave: string, padrao: number): Promise<number>
   return Number.isFinite(n) && n > 0 ? n : padrao
 }
 
+type FimRd = { id_deal: string | null; erro: string | null; tentativas: number; cof?: string | null; acao?: string }
+
 /** Passo 3: POST no RD + fechar o registro + alerta. Devolve o que foi gravado. */
-async function criarEFechar(sb: Sb, atribuicaoId: number, marca: string, deal: DealPronto, resultado: string, tentativasAnteriores = 0) {
+async function criarEFechar(sb: Sb, atribuicaoId: number, marca: string, deal: DealPronto, resultado: string, tentativasAnteriores = 0): Promise<FimRd> {
   if (deal.agendamento && deal.agendamento.acao !== 'criar') return await agendaEmNegocioExistente(sb, atribuicaoId, marca, deal, tentativasAnteriores)
   const token = await segredo(sb, 'rd_token')
   const tentativas = await configInt(sb, 'retries_rd', 3)
@@ -179,26 +181,43 @@ async function criarExtras(sb: Sb, token: string, atribuicaoId: number, marca: s
 }
 
 /** Passo 3c (mover/anotar): negócio que já existe. Lê no RD (dono e campos), fecha o registro com o id dele e aplica o agendamento. */
-async function agendaEmNegocioExistente(sb: Sb, atribuicaoId: number, marca: string, deal: DealPronto, tentativasAnteriores: number) {
+async function agendaEmNegocioExistente(sb: Sb, atribuicaoId: number, marca: string, deal: DealPronto, tentativasAnteriores: number): Promise<FimRd> {
   const token = await segredo(sb, 'rd_token')
   const ag = deal.agendamento!
   const id = ag.id_deal_existente ?? ''
   const tentativas = tentativasAnteriores + 1
   const lido: Awaited<ReturnType<typeof lerDealNoRd>> = id ? await lerDealNoRd(token, id) : { ok: false, status: 0, erro: 'agendamento sem id_deal_existente' }
-  if (!lido.ok || !lido.deal) {
+  const acao = id ? revisarAcao(ag, lido) : null
+  if (acao === 'criar') {
+    // O negócio que o espelho via foi apagado ou fechado no RD: cria outro, como para quem não tem negócio aberto.
+    const novo: DealPronto = { ...deal, agendamento: { ...ag, acao: 'criar', id_deal_existente: null } }
+    await sb.from('distribuicao_atribuicao').update({
+      deal_pronto: novo, motivo: `agendou pela página: o deal ${id} estava ${lido.ok ? 'fechado' : 'apagado'} no RD, cria outro`,
+    }).eq('id', atribuicaoId)
+    return await criarEFechar(sb, atribuicaoId, marca, novo, 'atribuido', tentativasAnteriores)
+  }
+  if (!acao || !lido.ok || !lido.deal) {
     const erro = (lido.erro ?? 'negócio não lido').slice(0, 500)
     await sb.rpc('distribuicao_fechar', { p_id: atribuicaoId, p_id_deal: null, p_erro: erro, p_tentativas: tentativas })
     await alertarTeams(sb, 'Distribuição de leads · agendamento pela página',
       `${marca} · ${deal.contato.email} · não consegui ler o deal ${id}: ${erro.slice(0, 250)} · registro #${atribuicaoId} (reprocessar no dashboard)`)
     return { id_deal: null, erro, tentativas }
   }
+  let atual = deal
+  if (acao !== ag.acao) {
+    // Mover virou anotar: no RD o negócio já está agendado ou passou para o Closer. Não traz de volta.
+    atual = { ...deal, agendamento: { ...ag, acao } }
+    await sb.from('distribuicao_atribuicao').update({
+      deal_pronto: atual, motivo: `agendou pela página: no RD o deal ${id} já estava agendado ou com o Closer, só anota`,
+    }).eq('id', atribuicaoId)
+  }
   const { error: erroFechar } = await sb.rpc('distribuicao_fechar', { p_id: atribuicaoId, p_id_deal: id, p_erro: null, p_tentativas: tentativas })
   if (erroFechar) {
     await alertarTeams(sb, 'Distribuição de leads · registro não fechou',
       `${marca} · ${deal.contato.email} · deal ${id} · registro #${atribuicaoId} · ${String(erroFechar.message).slice(0, 200)}`)
   }
-  await extrasDoAgendamento(sb, token, atribuicaoId, marca, deal, id, lido.deal.userId ?? deal.user_id, lido.deal.campos)
-  return { id_deal: id, erro: null, tentativas, acao: ag.acao }
+  await extrasDoAgendamento(sb, token, atribuicaoId, marca, atual, id, lido.deal.userId ?? deal.user_id, lido.deal.campos)
+  return { id_deal: id, erro: null, tentativas, acao }
 }
 
 /** Etapa, dados da R1, anotação e tarefas do agendamento. Falha na etapa: o negócio fica onde está e o Reprocessar refaz. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aplicarAgendamento } from './agendaDireta.ts'
+import { aplicarAgendamento, revisarAcao } from './agendaDireta.ts'
 import { CF, type AgendamentoPronto, type DealPronto } from './rd.ts'
 
 const TOKEN = 'segredo-do-rd-123'
@@ -97,5 +97,34 @@ describe('aplicarAgendamento', () => {
     d.reconversao = { deals: [{ id_deal: 'x9', nome: 'Lead', marca: 'Eletrovias', funil: 'SDR', etapa: 'Tentando Contato', responsavel: 'Xayane', nome_sdr: 'Xayane', por_email: true, por_tel: false }], sdr: null, deal_do_sdr: null, sdr_inelegiveis: [] }
     await aplicarAgendamento(TOKEN, d, 'novo', 'u-sdr', {}, { fetchImpl: rd.f, agora })
     expect(rd.chamadas.filter(c => c.caminho === 'activities')).toHaveLength(2)
+  })
+})
+
+describe('revisarAcao (confere no RD a decisão tomada pelo espelho)', () => {
+  const SDR = '69380917e00ed10014daaa62'
+  const lido = (d: Partial<{ idEtapa: string; idFunil: string; fechado: boolean }>) =>
+    ({ ok: true, status: 200, deal: { userId: 'u', campos: {}, idEtapa: '69380917e00ed10014daaa65', idFunil: SDR, fechado: false, ...d } })
+  const mover = { ...ag, acao: 'mover' as const, funil_esperado: SDR }
+  it('negócio apagado no RD (404): cria outro', () => {
+    expect(revisarAcao(mover, { ok: false, status: 404 })).toBe('criar')
+  })
+  it('RD fora do ar (500): não decide (fica em erro para o Reprocessar)', () => {
+    expect(revisarAcao(mover, { ok: false, status: 500 })).toBeNull()
+  })
+  it('negócio perdido ou ganho desde a leitura do espelho: cria outro', () => {
+    expect(revisarAcao(mover, lido({ fechado: true }))).toBe('criar')
+    expect(revisarAcao({ ...ag, acao: 'anotar' }, lido({ fechado: true }))).toBe('criar')
+  })
+  it('mover: negócio andou dentro do funil do SDR (ex.: a cadência levou para Tentando Contato): move', () => {
+    expect(revisarAcao(mover, lido({ idEtapa: '69380917e00ed10014daaa65' }))).toBe('mover')
+  })
+  it('mover: negócio já está na Reunião Agendada SQL: só anota', () => {
+    expect(revisarAcao(mover, lido({ idEtapa: '69380917e00ed10014daaa68' }))).toBe('anotar')
+  })
+  it('mover: o SDR passou o negócio para o funil do Closer: só anota, não traz de volta', () => {
+    expect(revisarAcao(mover, lido({ idEtapa: 'x', idFunil: '69380937219fc3001702b9b5' }))).toBe('anotar')
+  })
+  it('anotar continua anotar com o negócio aberto', () => {
+    expect(revisarAcao({ ...ag, acao: 'anotar' }, lido({ idEtapa: '69380917e00ed10014daaa68' }))).toBe('anotar')
   })
 })

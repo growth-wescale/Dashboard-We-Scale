@@ -165,10 +165,18 @@ describe('campos do agendamento', () => {
 
 describe('ler e atualizar negócio', () => {
   it('lerDealNoRd devolve dono, etapa e campos', async () => {
-    const corpo = { user: { _id: 'u9' }, deal_stage: { _id: 'e1' }, deal_custom_fields: [{ custom_field_id: CF.cidade, value: 'Floripa' }, { custom_field_id: CF.marca, value: '' }] }
+    const corpo = { win: null, user: { _id: 'u9' }, deal_stage: { _id: 'e1', deal_pipeline_id: 'f1' }, deal_custom_fields: [{ custom_field_id: CF.cidade, value: 'Floripa' }, { custom_field_id: CF.marca, value: '' }] }
     const q = fetchQue([() => new Response(JSON.stringify(corpo), { status: 200 })])
     const r = await lerDealNoRd(TOKEN, 'd1', q.fetch)
-    expect(r).toEqual({ ok: true, status: 200, deal: { userId: 'u9', idEtapa: 'e1', campos: { [CF.cidade]: 'Floripa', [CF.marca]: null } } })
+    expect(r).toEqual({ ok: true, status: 200, deal: { userId: 'u9', idEtapa: 'e1', idFunil: 'f1', fechado: false, campos: { [CF.cidade]: 'Floripa', [CF.marca]: null } } })
+  })
+  it('lerDealNoRd: negócio perdido ou ganho vem como fechado', async () => {
+    for (const win of [false, true]) {
+      const q = fetchQue([() => new Response(JSON.stringify({ win, deal_stage: { _id: 'e1' }, deal_pipeline: { _id: 'f2' } }), { status: 200 })])
+      const r = await lerDealNoRd(TOKEN, 'd1', q.fetch)
+      expect(r.deal?.fechado).toBe(true)
+      expect(r.deal?.idFunil).toBe('f2')
+    }
   })
   it('lerDealNoRd 404 devolve erro sem o token', async () => {
     const q = fetchQue([() => new Response(`não achei ${TOKEN}`, { status: 404 })])

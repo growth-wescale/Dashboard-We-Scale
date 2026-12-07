@@ -58,6 +58,8 @@ export type AgendamentoPronto = {
   cidade: string | null
   estado: string | null
   fonte_macro: string | null
+  /** Funil em que o espelho viu o negócio a mover (revisarAcao confere no RD antes de mexer). */
+  funil_esperado?: string | null
 }
 
 // IDs dos campos personalizados do deal no RD CRM (levantados em 16/10/2026).
@@ -279,7 +281,7 @@ export function camposDaR1(ag: AgendamentoPronto, reuniao: Date | null, soDataES
   return c
 }
 
-export type DealLido = { userId: string | null; campos: Record<string, string | null>; idEtapa: string | null }
+export type DealLido = { userId: string | null; campos: Record<string, string | null>; idEtapa: string | null; idFunil: string | null; fechado: boolean }
 
 export async function lerDealNoRd(token: string, id: string, f: typeof fetch = fetch): Promise<{ ok: boolean; status: number; deal?: DealLido; erro?: string }> {
   let resp: Response
@@ -297,7 +299,14 @@ export async function lerDealNoRd(token: string, id: string, f: typeof fetch = f
   for (const c of j?.deal_custom_fields ?? []) if (c?.custom_field_id) campos[String(c.custom_field_id)] = texto(c.value)
   return {
     ok: true, status: resp.status,
-    deal: { userId: j?.user?._id ?? j?.user?.id ?? null, idEtapa: j?.deal_stage?._id ?? j?.deal_stage?.id ?? null, campos },
+    deal: {
+      userId: j?.user?._id ?? j?.user?.id ?? null,
+      idEtapa: j?.deal_stage?._id ?? j?.deal_stage?.id ?? null,
+      idFunil: j?.deal_stage?.deal_pipeline_id ?? j?.deal_pipeline?._id ?? j?.deal_pipeline?.id ?? null,
+      // win: null = em andamento; true/false = ganho/perdido
+      fechado: j?.win === true || j?.win === false,
+      campos,
+    },
   }
 }
 

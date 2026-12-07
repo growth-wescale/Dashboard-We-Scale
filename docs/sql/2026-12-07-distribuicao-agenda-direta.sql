@@ -240,7 +240,8 @@ as $function$
     where lower(btrim(coalesce(t.e->>'marca', ''))) = lower(btrim(coalesce(p_marca_rd, '')))
   )
   select coalesce(
-    (select jsonb_build_object('acao', d.acao, 'id_deal_existente', d.e->>'id_deal', 'responsavel', d.e->>'responsavel')
+    (select jsonb_build_object('acao', d.acao, 'id_deal_existente', d.e->>'id_deal', 'responsavel', d.e->>'responsavel',
+                               'id_funil', d.e->>'id_funil')
        from d where d.acao is not null
       order by (d.acao = 'anotar') desc, d.ord
       limit 1),
@@ -286,7 +287,9 @@ as $function$
     'closer', coalesce(nullif(btrim(p_contact->>(p_cfg->>'campo_closer')), ''), p_cfg->>'closer_padrao'),
     'cidade', nullif(btrim(p_contact->>'city'), ''),
     'estado', nullif(btrim(coalesce(p_contact->>'state', p_contact->>'cf_estado')), ''),
-    'fonte_macro', nullif(btrim(p_contact->>(p_cfg->>'campo_fonte_macro')), ''))
+    'fonte_macro', nullif(btrim(p_contact->>(p_cfg->>'campo_fonte_macro')), ''),
+    -- funil em que o espelho viu o negócio: a Edge Function confere no RD antes de mover (revisarAcao)
+    'funil_esperado', p_caso->>'id_funil')
 $function$;
 
 revoke all on function public.distribuicao_agendamento_caso(jsonb, text, jsonb) from public, anon, authenticated;
@@ -429,7 +432,8 @@ begin
 end $function$;
 
 -- 7) testes (só leitura) -------------------------------------------------------------
--- Todas as linhas têm de sair com ok = true.
+-- Todas as linhas têm de sair com ok = true (23 em 07/12/2026, depois da migration
+-- distribuicao_agenda_direta_funil_esperado, que pôs o funil visto no espelho no agendamento).
 with
 sdr_novo   as (select '{"id_deal":"d-novo","marca":"Odonto Legacy","id_funil":"69380917e00ed10014daaa62","id_etapa":"69380917e00ed10014daaa64","responsavel":"Sarah Padilha"}'::jsonb j),
 sdr_noshow as (select '{"id_deal":"d-ns","marca":"Odonto Legacy","id_funil":"69380917e00ed10014daaa62","id_etapa":"6938240e1ae9c10015956c34","responsavel":"Sarah Padilha"}'::jsonb j),
@@ -468,6 +472,8 @@ prontos(teste, obtido, esperado) as (
   union all select 'pronto: fixos da regra', (select concat_ws('|', p->>'id_etapa_destino', p->>'origem', p->>'tipo_r1', p->>'canal_conexao', p->>'fonte_rd') from cheio), '69380917e00ed10014daaa68|Autoagendamento (página)|Individual|Página de agendamento|6b170f67a04d61001f4a9fe7'
   union all select 'pronto: cidade e estado da conversão', (select concat_ws('|', p->>'cidade', p->>'estado') from cheio), 'Manaus|AM'
   union all select 'pronto vazio: criar, Closer padrão, sem data', (select concat_ws('|', p->>'acao', p->>'closer', coalesce(p->>'reuniao', 'null')) from vazio), 'criar|Thaina Freitas|null'
+  union all select 'mover leva o funil visto no espelho', public.distribuicao_agendamento_pronto((select c from cfg), '{}', public.distribuicao_agendamento_caso((select jsonb_build_array(j) from sdr_novo), 'Odonto Legacy'))->>'funil_esperado', '69380917e00ed10014daaa62'
+  union all select 'criar não tem funil esperado', coalesce((select p->>'funil_esperado' from vazio), 'null'), 'null'
 )
 select teste, obtido, esperado, obtido is not distinct from esperado as ok from casos
 union all

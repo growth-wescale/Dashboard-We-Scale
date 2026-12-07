@@ -279,6 +279,25 @@ sem filtro; formato legado `leads[]`, identificador em
   lead lá). SQL e testes em pg_temp: `docs/sql/2026-11-23-bloqueio-de-leads.sql` e
   `docs/sql/2026-11-23-bloqueio-de-leads-ajustes.sql`; spec
   `docs/superpowers/specs/2026-11-23-bloqueio-de-leads-design.md`.
+- **Agendamento direto pela página** (desde 07/12/2026; regra `Odonto Legacy · agenda direta`, evento
+  `agendadiretalegacy_multistep`). Regra com `distribuicao_regra.agendamento` (jsonb) preenchido;
+  `time_da_marca` diz de qual marca das metas sai o time (aqui `Odonto Scale`). A decisão sai de
+  `distribuicao_agendamento_caso`: negócio aberto da marca no SDR antes da SQL (Novo MQL a Conexão) ou
+  no No Show → **mover** (dono não muda, sem rodízio); na SQL do SDR ou no funil do Closer → **anotar**
+  (só Data/Status da R1, anotação e 1 ligação); fora disso → **criar** (rodízio, fonte do RD
+  "Autoagendamento (página)", que deixa o negócio fora da cadência 49). Criar e mover: PUT para a
+  Reunião Agendada SQL do SDR com Origem do Agendamento = Autoagendamento (página), Canal de Conexão =
+  Página de agendamento e Cidade/Estado/Fonte Macro só se estiverem vazios ("Não identificado" sem
+  valor na conversão), **GET confere a etapa**, PUT com Data/Status/Closer/Tipo da R1, anotação e
+  tarefas de confirmação (ligação 1 h depois, dentro do expediente; WhatsApp na véspera às 18h e 2 h
+  antes; `agendamento.ts`). Sem COF nem e-mail D0. Negócio que não mudou de etapa = `extras_erro`
+  `'etapa: …'` + alerta no Teams, e o Reprocessar refaz como mover. Lead que já agendou pela página e
+  converte no formulário do Legacy → `duplicado` ("lead já agendou pela página") e anotação no negócio
+  que existe, sem 2º negócio. **`deal_stage_id` vai na raiz do corpo do PUT**: dentro de `deal` o RD
+  responde 200 e não move. Os `campo_*` da regra (nomes `cf_` da página para data, status, link, ID e
+  Closer da R1) ficam nulos até a 1ª conversão real; até lá o negócio nasce sem data (só a ligação +
+  alerta). SQL: `docs/sql/2026-12-07-distribuicao-agenda-direta.sql`; código em
+  `supabase/functions/distribuir-lead/agendaDireta.ts` e `agendamento.ts`.
 
 ### Histórico da configuração das cadências (desde 27/10/2026)
 
@@ -1050,6 +1069,44 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-07 (2) — Distribuição: agendamento direto pela página da VSL do Odonto Legacy
+
+Pedido do Junior (desenho em `docs/superpowers/specs/2026-12-07-agenda-direta-odonto-legacy-design.md`):
+quem agenda a R1 pela página da VSL (`legacy.oralunic.com.br/odonto-legacy/agendamento`) vira negócio
+na Reunião Agendada SQL do SDR, com a Sarah, para ela confirmar. Regras na seção 3 ("Agendamento
+direto pela página").
+
+**Banco** (`docs/sql/2026-12-07-distribuicao-agenda-direta.sql`, migrations
+`distribuicao_agenda_direta` e `distribuicao_agenda_direta_reabrir`): `distribuicao_regra` +
+`agendamento` e `time_da_marca` (a trava de imutabilidade passou a cobrir também
+`reconversao_mesmo_sdr`); `distribuicao_publicar_regra` copia as duas da versão anterior quando não
+vêm; `distribuicao_deals_abertos` + `id_etapa`, `id_funil`, `origem_agendamento`; funções puras
+`distribuicao_agendamento_caso`, `distribuicao_ja_agendou`, `distribuicao_agendamento_pronto` (21
+testes só de leitura); `distribuicao_processar` trocado por 5 trechos conferidos (o resto igual);
+`distribuicao_fechar` (mover/anotar = `atribuido`) e `distribuicao_reabrir` (refaz falha de etapa).
+Backups em `_backup_viewdefs` (`*_pre_agenda_direta_20261207`). Cadência 49 deixa de fora negócio
+com a fonte "Autoagendamento (página)" (`source_id not_equals`, condição 240,
+`docs/sql/2026-12-07-cadencia-49-autoagendamento.sql`).
+
+**Edge Function** `distribuir-lead` v14 (`agendaDireta.ts`, `agendamento.ts`, `rd.ts`): criar, mover
+e anotar; o PUT da etapa leva `deal_stage_id` na raiz do corpo e um GET confere a etapa. **Tela:** o
+Reprocessar da aba Distribuição de Leads também aparece para negócio que não mudou de etapa.
+
+**Teste de ponta a ponta** (regra de teste 66, marca Teste no funil SDR real, dona Xayane): criar
+com data, criar sem data, mover (do funil de teste para a SQL do SDR, dono e Cidade mantidos) e
+formulário depois do agendamento (duplicado + anotação) e novo agendamento de quem já estava na SQL
+(só anota: data e status novos, 1 ligação) saíram como o esperado no RD: etapa, fonte, campos,
+anotação e tarefas (ligação no expediente, WhatsApp na véspera às 18h e 2 h antes). A SQL do SDR
+aceita a mudança pela API (sem questionário). Sem COF/e-mail D0. No "só anota", os lembretes de
+WhatsApp da data antiga continuam abertos (a SDR ajusta). Regra de teste desligada (id 68); os
+negócios "TESTE agenda direta E2E A/B/C (apagar)" (`6b171815c07ddf001d873d96`,
+`6b17181515470f001d3f97ed`, `6b171816c07ddf001d873db1`) ficam para apagar no RD.
+
+**No ar:** regra 67 `Odonto Legacy · agenda direta` (ativa; time da marca `Odonto Scale`, Sarah
+100%; campanha e responsável padrão da regra 64). Os nomes `cf_` da página (data, status, link, ID e
+Closer da R1) entram numa versão nova da regra quando chegar a 1ª conversão real; até lá o negócio
+nasce sem data e com alerta no Teams.
 
 ### 2026-12-07 — Origem do agendamento: autoagendamento não credita o SDR
 

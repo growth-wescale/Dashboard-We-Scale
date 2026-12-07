@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { criarDealNoRd, criarNotaNoRd, criarTarefaNoRd, jsonAscii, montarCorpoDeal, prazoBrt, type DealPronto } from './rd.ts'
+import { atualizarDealNoRd, CF, camposDaEtapa, camposDaR1, criarDealNoRd, criarNotaNoRd, criarTarefaEm, criarTarefaNoRd, jsonAscii, lerDealNoRd, montarCorpoDeal, prazoBrt, type AgendamentoPronto, type DealPronto } from './rd.ts'
 
 const deal: DealPronto = {
   name: 'Lead X', deal_stage_id: 'etapa', user_id: 'u1', campaign_id: 'camp', marca_rd: 'Eletrovias', nome_sdr: 'Sarah Padilha',
@@ -105,5 +105,114 @@ describe('jsonAscii', () => {
     const s = jsonAscii(v)
     expect(/^[\x00-\x7e]*$/.test(s)).toBe(true)
     expect(JSON.parse(s)).toEqual(v)
+  })
+})
+
+const ag: AgendamentoPronto = {
+  acao: 'criar', id_deal_existente: null, id_etapa_destino: '69380917e00ed10014daaa68', origem: 'Autoagendamento (página)',
+  tipo_r1: 'Individual', canal_conexao: 'Página de agendamento', fonte_rd: 'fonte-pagina',
+  reuniao: '2026-12-09T14:00:00-03:00', status: 'Programado', link: 'https://meet/x', reserva_id: 'r1', closer: 'Thaina Freitas',
+  cidade: 'Manaus', estado: 'AM', fonte_macro: null,
+}
+const valor = (cfs: { custom_field_id: string; value: unknown }[], id: string) => cfs.find(c => c.custom_field_id === id)?.value
+
+describe('montarCorpoDeal com agendamento', () => {
+  it('negócio criado pela página leva a fonte própria, Origem, Canal e Tipo de R1 no POST', () => {
+    const b = montarCorpoDeal({ ...deal, agendamento: ag })
+    expect(b.deal_source).toEqual({ _id: 'fonte-pagina' })
+    expect(valor(b.deal.deal_custom_fields, CF.origemAgendamento)).toBe('Autoagendamento (página)')
+    expect(valor(b.deal.deal_custom_fields, CF.canalConexao)).toBe('Página de agendamento')
+    expect(valor(b.deal.deal_custom_fields, CF.tipoR1)).toBe('Individual')
+    // Closer e Status vêm da conversão: ficam para o PUT, para um valor fora da lista não barrar a criação
+    expect(valor(b.deal.deal_custom_fields, CF.closer)).toBeUndefined()
+    expect(valor(b.deal.deal_custom_fields, CF.statusR1)).toBeUndefined()
+  })
+  it('regra de sempre não muda: sem fonte e sem campos do agendamento', () => {
+    const b = montarCorpoDeal(deal)
+    expect(b.deal_source).toBeUndefined()
+    expect(valor(b.deal.deal_custom_fields, CF.origemAgendamento)).toBeUndefined()
+  })
+})
+
+describe('campos do agendamento', () => {
+  it('etapa: Origem e Canal sempre; Cidade preenchida no negócio não é sobrescrita', () => {
+    const c = camposDaEtapa(ag, { [CF.cidade]: 'Curitiba', [CF.estado]: null, [CF.fonteMacro]: 'Inbound' })
+    expect(valor(c, CF.origemAgendamento)).toBe('Autoagendamento (página)')
+    expect(valor(c, CF.canalConexao)).toBe('Página de agendamento')
+    expect(valor(c, CF.cidade)).toBeUndefined()
+    expect(valor(c, CF.estado)).toBe('AM')
+    expect(valor(c, CF.fonteMacro)).toBeUndefined()
+  })
+  it('etapa: obrigatório vazio sem valor na conversão vira "Não identificado"', () => {
+    const c = camposDaEtapa({ ...ag, cidade: null, estado: null }, {})
+    expect(valor(c, CF.cidade)).toBe('Não identificado')
+    expect(valor(c, CF.estado)).toBe('Não identificado')
+    expect(valor(c, CF.fonteMacro)).toBe('Não identificado')
+  })
+  it('R1: data em dd/mm/aaaa (Brasília), status, Closer e Tipo; sem data, sem o campo', () => {
+    const c = camposDaR1(ag, new Date('2026-12-10T01:30:00Z')) // 09/12 22:30 em Brasília
+    expect(valor(c, CF.dataR1)).toBe('09/12/2026')
+    expect(valor(c, CF.statusR1)).toBe('Programado')
+    expect(valor(c, CF.closer)).toBe('Thaina Freitas')
+    expect(valor(c, CF.tipoR1)).toBe('Individual')
+    expect(valor(camposDaR1(ag, null), CF.dataR1)).toBeUndefined()
+  })
+  it('R1 só data e status (lead que agendou de novo)', () => {
+    const c = camposDaR1(ag, new Date('2026-12-09T17:00:00Z'), true)
+    expect(c.map(x => x.custom_field_id).sort()).toEqual([CF.dataR1, CF.statusR1].sort())
+  })
+})
+
+describe('ler e atualizar negócio', () => {
+  it('lerDealNoRd devolve dono, etapa e campos', async () => {
+    const corpo = { win: null, user: { _id: 'u9' }, deal_stage: { _id: 'e1', deal_pipeline_id: 'f1' }, deal_custom_fields: [{ custom_field_id: CF.cidade, value: 'Floripa' }, { custom_field_id: CF.marca, value: '' }] }
+    const q = fetchQue([() => new Response(JSON.stringify(corpo), { status: 200 })])
+    const r = await lerDealNoRd(TOKEN, 'd1', q.fetch)
+    expect(r).toEqual({ ok: true, status: 200, deal: { userId: 'u9', idEtapa: 'e1', idFunil: 'f1', fechado: false, campos: { [CF.cidade]: 'Floripa', [CF.marca]: null } } })
+  })
+  it('lerDealNoRd: negócio perdido ou ganho vem como fechado', async () => {
+    for (const win of [false, true]) {
+      const q = fetchQue([() => new Response(JSON.stringify({ win, deal_stage: { _id: 'e1' }, deal_pipeline: { _id: 'f2' } }), { status: 200 })])
+      const r = await lerDealNoRd(TOKEN, 'd1', q.fetch)
+      expect(r.deal?.fechado).toBe(true)
+      expect(r.deal?.idFunil).toBe('f2')
+    }
+  })
+  it('lerDealNoRd 404 devolve erro sem o token', async () => {
+    const q = fetchQue([() => new Response(`não achei ${TOKEN}`, { status: 404 })])
+    const r = await lerDealNoRd(TOKEN, 'd1', q.fetch)
+    expect(r.ok).toBe(false)
+    expect(r.erro).toContain('HTTP 404')
+    expect(r.erro).not.toContain(TOKEN)
+  })
+  it('atualizarDealNoRd: PUT com etapa e campos; 422 não repete', async () => {
+    const corpos: unknown[] = []
+    const metodos: string[] = []
+    const f = (async (_u: string, init: RequestInit) => { metodos.push(String(init.method)); corpos.push(JSON.parse(String(init.body))); return new Response('{"errors":"x"}', { status: 422 }) }) as unknown as typeof fetch
+    const e = await atualizarDealNoRd(TOKEN, 'd1', { deal_stage_id: 'sql', deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] }, f)
+    expect(e).toContain('HTTP 422')
+    expect(metodos).toEqual(['PUT'])
+    expect(corpos[0]).toEqual({ deal_stage_id: 'sql', deal: { deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] } })
+  })
+  it('atualizarDealNoRd: sem etapa, o corpo não leva deal_stage_id', async () => {
+    let corpo: unknown = null
+    const f = (async (_u: string, init: RequestInit) => { corpo = JSON.parse(String(init.body)); return new Response('{}', { status: 200 }) }) as unknown as typeof fetch
+    expect(await atualizarDealNoRd(TOKEN, 'd1', { deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] }, f)).toBeNull()
+    expect(corpo).toEqual({ deal: { deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] } })
+  })
+  it('atualizarDealNoRd: 429 repete; timeout não repete', async () => {
+    const a = fetchQue([() => new Response('', { status: 429 }), () => new Response('{}', { status: 200 })])
+    expect(await atualizarDealNoRd(TOKEN, 'd1', { deal_custom_fields: [] }, a.fetch, 0)).toBeNull()
+    expect(a.chamadas).toBe(2)
+    const b = fetchQue([() => Object.assign(new Error('signal timed out'), { name: 'TimeoutError' })])
+    expect(await atualizarDealNoRd(TOKEN, 'd1', { deal_custom_fields: [] }, b.fetch, 0)).toMatch(/timeout/i)
+    expect(b.chamadas).toBe(1)
+  })
+  it('criarTarefaEm usa data e hora de Brasília e o tipo da tarefa', async () => {
+    let corpo: unknown = null
+    const f = (async (_u: string, init: RequestInit) => { corpo = JSON.parse(String(init.body)); return new Response('{}', { status: 200 }) }) as unknown as typeof fetch
+    const e = await criarTarefaEm(TOKEN, 'd1', 'u1', { assunto: 'WhatsApp: lembrar', tipo: 'whatsapp', quando: new Date('2026-12-09T21:00:00Z') }, f)
+    expect(e).toBeNull()
+    expect(corpo).toEqual({ task: { deal_id: 'd1', user_ids: ['u1'], subject: 'WhatsApp: lembrar', type: 'whatsapp', date: '2026-12-09', hour: '18:00' } })
   })
 })

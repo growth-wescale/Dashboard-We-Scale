@@ -3,7 +3,7 @@
 // distribuição decidiu criar, mover ou anotar (spec 2026-12-07, seção 4.3).
 //
 //   criar/mover: PUT para a Reunião Agendada SQL do SDR com Origem, Canal e os obrigatórios vazios
-//                → PUT com os dados da R1 → anotação (+ reconversão no criar) → tarefas de confirmação
+//                → GET confere a etapa → PUT com os dados da R1 → anotação (+ reconversão no criar) → tarefas de confirmação
 //   anotar:      PUT só com Data/Status da R1 → anotação → 1 ligação para conferir
 //
 // Se o PUT da etapa falhar, para ali (o negócio fica onde está, sem anotação nem tarefas) e devolve
@@ -11,7 +11,7 @@
 // cada falha vira uma linha em `erros`, sem desfazer o que já foi feito.
 import { dataHoraCurta, lerDataDaR1, notaDoAgendamento, tarefasDeConfirmacao, type TarefaAgendada } from './agendamento.ts'
 import { montarNotaReconversao } from './contato.ts'
-import { atualizarDealNoRd, camposDaEtapa, camposDaR1, criarNotaNoRd, criarTarefaEm, type DealPronto } from './rd.ts'
+import { atualizarDealNoRd, camposDaEtapa, camposDaR1, criarNotaNoRd, criarTarefaEm, lerDealNoRd, type DealPronto } from './rd.ts'
 
 export type ResultadoAgenda = { etapaErro: string | null; erros: string[]; avisos: string[] }
 
@@ -29,6 +29,12 @@ export async function aplicarAgendamento(
   if (!anotar) {
     const e = await atualizarDealNoRd(token, idDeal, { deal_stage_id: ag.id_etapa_destino, deal_custom_fields: camposDaEtapa(ag, atuais) }, f)
     if (e) { res.etapaErro = `etapa: ${e}`; return res }
+    // O RD responde 200 a PUT que não move (ex.: etapa no lugar errado do corpo): confere lendo o negócio.
+    const lido = await lerDealNoRd(token, idDeal, f)
+    if (!lido.ok || lido.deal?.idEtapa !== ag.id_etapa_destino) {
+      res.etapaErro = `etapa: ${lido.ok ? `o RD aceitou, mas o negócio está na etapa ${lido.deal?.idEtapa ?? '(vazia)'}` : (lido.erro ?? 'não consegui conferir')}`
+      return res
+    }
   }
   const eR1 = await atualizarDealNoRd(token, idDeal, { deal_custom_fields: camposDaR1(ag, reuniao, anotar) }, f)
   if (eR1) res.erros.push(`dados da R1: ${eR1}`)

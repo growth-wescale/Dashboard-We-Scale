@@ -301,11 +301,15 @@ export async function lerDealNoRd(token: string, id: string, f: typeof fetch = f
   }
 }
 
-/** PUT /deals/:id (custom fields fazem merge). Devolve o erro ou null. 429/5xx repete 2x; timeout não repete. */
+/** PUT /deals/:id (custom fields fazem merge). Devolve o erro ou null. 429/5xx repete 2x; timeout não repete.
+ *  A etapa vai na RAIZ do corpo, fora de `deal` (dentro de `deal` o RD ignora sem erro), como em migrar-funis. */
 export async function atualizarDealNoRd(
   token: string, id: string, corpo: { deal_stage_id?: string; deal_custom_fields: CampoDeal[] }, f: typeof fetch = fetch, esperaMs = 1500,
 ): Promise<string | null> {
-  const body = jsonAscii({ deal: corpo })
+  const body = jsonAscii({
+    ...(corpo.deal_stage_id ? { deal_stage_id: corpo.deal_stage_id } : {}),
+    deal: { deal_custom_fields: corpo.deal_custom_fields },
+  })
   for (let i = 1; i <= 3; i++) {
     let resp: Response
     try {

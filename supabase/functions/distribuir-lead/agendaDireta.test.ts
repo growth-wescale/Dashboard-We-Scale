@@ -16,12 +16,17 @@ const deal = (a: Partial<AgendamentoPronto>): DealPronto => ({
 })
 
 type Chamada = { metodo: string; caminho: string; corpo: any }
-function rdFalso(status: (c: Chamada) => number = () => 200) {
+/** RD falso: GET do negócio devolve a etapa do último PUT com etapa (ou `etapaNoGet`, se dado). */
+function rdFalso(status: (c: Chamada) => number = () => 200, etapaNoGet?: string) {
   const chamadas: Chamada[] = []
+  let etapa = '69380917e00ed10014daaa64'
   const f = (async (u: string, init: RequestInit) => {
-    const c = { metodo: String(init.method), caminho: new URL(u).pathname.replace('/api/v1/', ''), corpo: init.body ? JSON.parse(String(init.body)) : null }
+    const c = { metodo: String(init.method ?? 'GET'), caminho: new URL(u).pathname.replace('/api/v1/', ''), corpo: init?.body ? JSON.parse(String(init.body)) : null }
     chamadas.push(c)
-    return new Response('{}', { status: status(c) })
+    const st = status(c)
+    if (c.metodo === 'PUT' && st < 300 && c.corpo?.deal_stage_id) etapa = c.corpo.deal_stage_id
+    if (c.metodo === 'GET') return new Response(JSON.stringify({ deal_stage: { _id: etapaNoGet ?? etapa }, user: { _id: 'u-dono' } }), { status: st })
+    return new Response('{}', { status: st })
   }) as unknown as typeof fetch
   return { f, chamadas }
 }
@@ -32,14 +37,14 @@ describe('aplicarAgendamento', () => {
     const rd = rdFalso()
     const r = await aplicarAgendamento(TOKEN, deal({}), 'd1', 'u-dono', { [CF.cidade]: 'Manaus', [CF.estado]: 'AM', [CF.fonteMacro]: 'Inbound' }, { fetchImpl: rd.f, agora })
     expect(r).toEqual({ etapaErro: null, erros: [], avisos: [] })
-    expect(rd.chamadas.map(c => `${c.metodo} ${c.caminho}`)).toEqual(['PUT deals/d1', 'PUT deals/d1', 'POST activities', 'POST tasks', 'POST tasks', 'POST tasks'])
-    const [etapa, r1] = rd.chamadas
-    expect(etapa.corpo.deal.deal_stage_id).toBe('69380917e00ed10014daaa68')
+    expect(rd.chamadas.map(c => `${c.metodo} ${c.caminho}`)).toEqual(['PUT deals/d1', 'GET deals/d1', 'PUT deals/d1', 'POST activities', 'POST tasks', 'POST tasks', 'POST tasks'])
+    const [etapa, , r1] = rd.chamadas
+    expect(etapa.corpo.deal_stage_id).toBe('69380917e00ed10014daaa68')
     expect(etapa.corpo.deal.deal_custom_fields).toEqual(expect.arrayContaining([
       { custom_field_id: CF.origemAgendamento, value: 'Autoagendamento (página)' },
       { custom_field_id: CF.canalConexao, value: 'Página de agendamento' },
     ]))
-    expect(r1.corpo.deal.deal_stage_id).toBeUndefined()
+    expect(r1.corpo.deal_stage_id).toBeUndefined()
     expect(r1.corpo.deal.deal_custom_fields).toEqual(expect.arrayContaining([{ custom_field_id: CF.dataR1, value: '10/12/2026' }]))
     expect(rd.chamadas.filter(c => c.caminho === 'tasks').every(c => c.corpo.task.user_ids[0] === 'u-dono')).toBe(true)
     expect(rd.chamadas.find(c => c.caminho === 'activities')!.corpo.activity.text).toContain('Agendou a R1 pela página da VSL para 10/12 às 14:00 com Thaina Freitas')
@@ -50,22 +55,29 @@ describe('aplicarAgendamento', () => {
     const r = await aplicarAgendamento(TOKEN, deal({ acao: 'anotar' }), 'd1', 'u-dono', {}, { fetchImpl: rd.f, agora })
     expect(r.etapaErro).toBeNull()
     expect(rd.chamadas.map(c => `${c.metodo} ${c.caminho}`)).toEqual(['PUT deals/d1', 'POST activities', 'POST tasks'])
+    expect(rd.chamadas[0].corpo.deal_stage_id).toBeUndefined()
     const put = rd.chamadas[0].corpo.deal
-    expect(put.deal_stage_id).toBeUndefined()
     expect(put.deal_custom_fields.map((c: any) => c.custom_field_id).sort()).toEqual([CF.dataR1, CF.statusR1].sort())
     expect(rd.chamadas[2].corpo.task.subject).toMatch(/agendou de novo pela página/i)
     expect(rd.chamadas[1].corpo.activity.text).toMatch(/agendou de novo pela página/i)
   })
 
   it('PUT da etapa com 422: para ali, sem anotação nem tarefas, e devolve o erro da etapa', async () => {
-    const rd = rdFalso(c => (c.corpo?.deal?.deal_stage_id ? 422 : 200))
+    const rd = rdFalso(c => (c.corpo?.deal_stage_id ? 422 : 200))
     const r = await aplicarAgendamento(TOKEN, deal({}), 'd1', 'u-dono', {}, { fetchImpl: rd.f, agora })
     expect(r.etapaErro).toMatch(/^etapa: .*HTTP 422/)
     expect(rd.chamadas).toHaveLength(1)
   })
 
+  it('PUT da etapa aceito mas o negócio não mudou de etapa: para ali e devolve o erro da etapa', async () => {
+    const rd = rdFalso(() => 200, '69380917e00ed10014daaa65')
+    const r = await aplicarAgendamento(TOKEN, deal({}), 'd1', 'u-dono', {}, { fetchImpl: rd.f, agora })
+    expect(r.etapaErro).toMatch(/^etapa: .*69380917e00ed10014daaa65/)
+    expect(rd.chamadas.map(c => `${c.metodo} ${c.caminho}`)).toEqual(['PUT deals/d1', 'GET deals/d1'])
+  })
+
   it('PUT da R1 com erro (ex.: Closer fora da lista) não desfaz o resto', async () => {
-    const rd = rdFalso(c => (c.metodo === 'PUT' && !c.corpo.deal.deal_stage_id ? 422 : 200))
+    const rd = rdFalso(c => (c.metodo === 'PUT' && !c.corpo.deal_stage_id ? 422 : 200))
     const r = await aplicarAgendamento(TOKEN, deal({}), 'd1', 'u-dono', {}, { fetchImpl: rd.f, agora })
     expect(r.etapaErro).toBeNull()
     expect(r.erros).toHaveLength(1)

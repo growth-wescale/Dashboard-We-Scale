@@ -184,7 +184,13 @@ describe('ler e atualizar negócio', () => {
     const e = await atualizarDealNoRd(TOKEN, 'd1', { deal_stage_id: 'sql', deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] }, f)
     expect(e).toContain('HTTP 422')
     expect(metodos).toEqual(['PUT'])
-    expect(corpos[0]).toEqual({ deal: { deal_stage_id: 'sql', deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] } })
+    expect(corpos[0]).toEqual({ deal_stage_id: 'sql', deal: { deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] } })
+  })
+  it('atualizarDealNoRd: sem etapa, o corpo não leva deal_stage_id', async () => {
+    let corpo: unknown = null
+    const f = (async (_u: string, init: RequestInit) => { corpo = JSON.parse(String(init.body)); return new Response('{}', { status: 200 }) }) as unknown as typeof fetch
+    expect(await atualizarDealNoRd(TOKEN, 'd1', { deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] }, f)).toBeNull()
+    expect(corpo).toEqual({ deal: { deal_custom_fields: [{ custom_field_id: 'c', value: 'v' }] } })
   })
   it('atualizarDealNoRd: 429 repete; timeout não repete', async () => {
     const a = fetchQue([() => new Response('', { status: 429 }), () => new Response('{}', { status: 200 })])

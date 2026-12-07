@@ -397,6 +397,37 @@ end $do$;
 
 commit;
 
+-- 8) reabrir (aplicado em seguida, migration distribuicao_agenda_direta_reabrir) ---------
+-- Agendamento em que o PUT da etapa falhou: o negócio existe (id_deal), ficou onde estava e
+-- extras_erro começa com "etapa:". O Reprocessar refaz como "mover" sobre esse negócio
+-- (agendaDireta.ts para no erro da etapa, sem anotação nem tarefas, então refazer não duplica).
+create or replace function public.distribuicao_reabrir(p_id bigint)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  a public.distribuicao_atribuicao;
+  v_deal jsonb;
+begin
+  select * into a from public.distribuicao_atribuicao where id = p_id;
+  if not found then raise exception 'registro % não existe', p_id; end if;
+  if not (a.resultado = 'erro'
+          or (a.resultado in ('atribuido','fallback') and a.id_deal is null)
+          or (a.deal_pronto ? 'agendamento' and a.id_deal is not null and a.extras_erro like 'etapa:%')) then
+    raise exception 'registro % não está em erro nem preso sem deal (%, deal %)', p_id, a.resultado, coalesce(a.id_deal, '-');
+  end if;
+  v_deal := a.deal_pronto;
+  if v_deal ? 'agendamento' and a.id_deal is not null then
+    v_deal := jsonb_set(v_deal, '{agendamento}', (v_deal->'agendamento') || jsonb_build_object(
+      'acao', case when v_deal->'agendamento'->>'acao' = 'anotar' then 'anotar' else 'mover' end,
+      'id_deal_existente', a.id_deal));
+  end if;
+  return jsonb_build_object('atribuicao_id', a.id, 'marca', a.marca, 'regra_id', a.regra_id, 'nome_sdr', a.nome_sdr, 'user_id', a.user_id,
+                            'tentativas', a.tentativas, 'payload', a.payload, 'deal', v_deal);
+end $function$;
+
 -- 7) testes (só leitura) -------------------------------------------------------------
 -- Todas as linhas têm de sair com ok = true.
 with

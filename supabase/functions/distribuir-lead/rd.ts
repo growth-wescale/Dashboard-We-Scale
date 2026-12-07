@@ -11,6 +11,7 @@
 // inteira em erros de rede ("error sending request for url (...?token=XXX)"); sem isso o token
 // iria parar em erro_rd (view lida pela chave anon), em sync_execucao e no Teams.
 import type { Reconversao } from './contato.ts'
+import { diaBrt, type TarefaAgendada } from './agendamento.ts'
 
 export type DealPronto = {
   name: string
@@ -34,6 +35,29 @@ export type DealPronto = {
   reconversao?: Reconversao | null
   /** { "<custom_field_id do CRM>": valor } — resolvido pela regra da marca (campos_extra). */
   campos_extra: Record<string, unknown>
+  /** Regra de agendamento direto (página da VSL): criar, mover ou anotar. Ver agendaDireta.ts. */
+  agendamento?: AgendamentoPronto | null
+}
+
+/** Montado por distribuicao_agendamento_pronto (docs/sql/2026-12-07-distribuicao-agenda-direta.sql). */
+export type AgendamentoPronto = {
+  acao: 'criar' | 'mover' | 'anotar'
+  id_deal_existente: string | null
+  id_etapa_destino: string
+  origem: string
+  tipo_r1: string
+  canal_conexao: string
+  /** Fonte do negócio no RD ("Autoagendamento (página)"): deixa o negócio criado fora da cadência 49. */
+  fonte_rd: string | null
+  /** Data e hora da R1 como veio da conversão (lerDataDaR1). */
+  reuniao: string | null
+  status: string
+  link: string | null
+  reserva_id: string | null
+  closer: string
+  cidade: string | null
+  estado: string | null
+  fonte_macro: string | null
 }
 
 // IDs dos campos personalizados do deal no RD CRM (levantados em 16/10/2026).
@@ -47,6 +71,13 @@ export const CF = {
   utmCampaign: '691b390066b68c0016ea0877',
   utmTerm: '691b390891e1f0001577ddfd',
   utmContent: '691b391254af6f00182abd23',
+  // agenda direta (07/12/2026)
+  origemAgendamento: '6a4b9eefa44fd20024133ede',
+  dataR1: '69bc10c81637fb001a9cdf50',
+  statusR1: '69777547b3bf45001542af63',
+  closer: '69e242a4cf6bc60013948e4e',
+  tipoR1: '6af3226d307c22002371c944',
+  canalConexao: '69cd30d825c4ee001712b661',
 } as const
 
 type CustomField = { custom_field_id: string; value: string | string[] }
@@ -55,6 +86,7 @@ export type RdDealBody = {
   deal: { name: string; deal_stage_id: string; user_id: string; deal_custom_fields: CustomField[] }
   contacts?: Array<{ name: string; emails: Array<{ email: string }>; phones?: Array<{ phone: string; type: string }> }>
   campaign?: { _id: string }
+  deal_source?: { _id: string }
 }
 
 function texto(v: unknown): string | null {
@@ -76,6 +108,15 @@ export function montarCorpoDeal(deal: DealPronto, semContato = false): RdDealBod
     [CF.utmTerm, deal.utm?.term], [CF.utmContent, deal.utm?.content],
   ]
   for (const [id, v] of fixos) { const t = texto(v); if (t) cf.push({ custom_field_id: id, value: t }) }
+  // Agenda direta: só valores fixos da regra no POST (Closer e Status vêm da conversão e vão no
+  // PUT depois, para um valor fora da lista do RD não barrar a criação do negócio).
+  if (deal.agendamento?.acao === 'criar') {
+    cf.push(
+      { custom_field_id: CF.origemAgendamento, value: deal.agendamento.origem },
+      { custom_field_id: CF.canalConexao, value: deal.agendamento.canal_conexao },
+      { custom_field_id: CF.tipoR1, value: deal.agendamento.tipo_r1 },
+    )
+  }
   for (const [id, v] of Object.entries(deal.campos_extra ?? {})) {
     if (cf.some(c => c.custom_field_id === id)) continue
     if (Array.isArray(v)) { if (v.length) cf.push({ custom_field_id: id, value: v.map(String) }) }
@@ -92,6 +133,7 @@ export function montarCorpoDeal(deal: DealPronto, semContato = false): RdDealBod
     }]
   }
   if (deal.campaign_id) body.campaign = { _id: deal.campaign_id }
+  if (deal.agendamento?.acao === 'criar' && deal.agendamento.fonte_rd) body.deal_source = { _id: deal.agendamento.fonte_rd }
   return body
 }
 
@@ -204,4 +246,88 @@ export async function criarTarefaNoRd(token: string, idDeal: string, userId: str
   return await postRd(token, 'tasks', {
     task: { deal_id: idDeal, user_ids: [userId], subject: t.assunto, type: t.tipo || 'call', date, hour },
   }, fetchImpl)
+}
+
+// ---- Agenda direta (07/12/2026): ler, atualizar e tarefa com prazo exato ----
+
+type CampoDeal = { custom_field_id: string; value: string }
+const NAO_IDENTIFICADO = 'Não identificado'
+
+/** Campos que a mudança para a Reunião Agendada SQL exige: Origem e Canal sempre; Cidade, Estado e
+ *  Fonte Macro só se estão vazios no negócio (valor da conversão, senão "Não identificado"). */
+export function camposDaEtapa(ag: AgendamentoPronto, atuais: Record<string, string | null>): CampoDeal[] {
+  const c: CampoDeal[] = [
+    { custom_field_id: CF.origemAgendamento, value: ag.origem },
+    { custom_field_id: CF.canalConexao, value: ag.canal_conexao },
+  ]
+  const seVazio: Array<[string, string | null]> = [[CF.cidade, ag.cidade], [CF.estado, ag.estado], [CF.fonteMacro, ag.fonte_macro]]
+  for (const [id, daConversao] of seVazio) {
+    if (texto(atuais[id])) continue
+    c.push({ custom_field_id: id, value: texto(daConversao) ?? NAO_IDENTIFICADO })
+  }
+  return c
+}
+
+/** Dados da R1. `soDataEStatus`: lead que agendou de novo num negócio já agendado. */
+export function camposDaR1(ag: AgendamentoPronto, reuniao: Date | null, soDataEStatus = false): CampoDeal[] {
+  const c: CampoDeal[] = []
+  if (reuniao) c.push({ custom_field_id: CF.dataR1, value: diaBrt(reuniao) })
+  c.push({ custom_field_id: CF.statusR1, value: ag.status })
+  if (!soDataEStatus) {
+    c.push({ custom_field_id: CF.closer, value: ag.closer }, { custom_field_id: CF.tipoR1, value: ag.tipo_r1 })
+  }
+  return c
+}
+
+export type DealLido = { userId: string | null; campos: Record<string, string | null>; idEtapa: string | null }
+
+export async function lerDealNoRd(token: string, id: string, f: typeof fetch = fetch): Promise<{ ok: boolean; status: number; deal?: DealLido; erro?: string }> {
+  let resp: Response
+  try {
+    resp = await f(`https://crm.rdstation.com/api/v1/deals/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`, { method: 'GET', signal: AbortSignal.timeout(15_000) })
+  } catch (e) {
+    return { ok: false, status: 0, erro: `GET deals/${id}: ${semToken((e as Error)?.message ?? String(e), token)}`.slice(0, 300) }
+  }
+  const txt = semToken(await resp.text(), token)
+  if (!resp.ok) return { ok: false, status: resp.status, erro: `GET deals/${id}: HTTP ${resp.status} ${txt.slice(0, 200)}` }
+  // deno-lint-ignore no-explicit-any
+  let j: any = null
+  try { j = JSON.parse(txt) } catch { return { ok: false, status: resp.status, erro: `GET deals/${id}: resposta sem JSON` } }
+  const campos: Record<string, string | null> = {}
+  for (const c of j?.deal_custom_fields ?? []) if (c?.custom_field_id) campos[String(c.custom_field_id)] = texto(c.value)
+  return {
+    ok: true, status: resp.status,
+    deal: { userId: j?.user?._id ?? j?.user?.id ?? null, idEtapa: j?.deal_stage?._id ?? j?.deal_stage?.id ?? null, campos },
+  }
+}
+
+/** PUT /deals/:id (custom fields fazem merge). Devolve o erro ou null. 429/5xx repete 2x; timeout não repete. */
+export async function atualizarDealNoRd(
+  token: string, id: string, corpo: { deal_stage_id?: string; deal_custom_fields: CampoDeal[] }, f: typeof fetch = fetch, esperaMs = 1500,
+): Promise<string | null> {
+  const body = jsonAscii({ deal: corpo })
+  for (let i = 1; i <= 3; i++) {
+    let resp: Response
+    try {
+      resp = await f(`https://crm.rdstation.com/api/v1/deals/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(15_000),
+      })
+    } catch (e) {
+      const msg = semToken((e as Error)?.message ?? String(e), token)
+      return ehTimeout(e) ? `PUT deals/${id}: timeout (conferir no RD)` : `PUT deals/${id}: ${msg}`.slice(0, 300)
+    }
+    if (resp.ok) return null
+    const txt = semToken(await resp.text(), token)
+    if (!(resp.status === 429 || resp.status >= 500) || i === 3) return `PUT deals/${id}: HTTP ${resp.status} ${txt.slice(0, 250)}`
+    await new Promise(r => setTimeout(r, esperaMs * i))
+  }
+  return null
+}
+
+/** Tarefa com prazo exato (Brasília), do tipo da tarefa (ligação ou WhatsApp). */
+export async function criarTarefaEm(token: string, idDeal: string, userId: string, t: TarefaAgendada, f: typeof fetch = fetch) {
+  const iso = new Date(t.quando.getTime() - 3 * 3_600_000).toISOString()
+  return await postRd(token, 'tasks', {
+    task: { deal_id: idDeal, user_ids: [userId], subject: t.assunto, type: t.tipo, date: iso.slice(0, 10), hour: iso.slice(11, 16) },
+  }, f)
 }

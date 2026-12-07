@@ -198,3 +198,14 @@ export const ROTULO_RESULTADO: Record<ResultadoAtribuicao, string> = {
 }
 
 export const ROTULO_MODO: Record<ModoRegra, string> = { desligado: 'Desligado', sombra: 'Sombra', ativo: 'Ativo' }
+
+/**
+ * Registro que o botão Reprocessar pode refazer: erro, preso sem deal (atribuído/padrão sem
+ * id_deal) ou agendamento pela página que não moveu o deal (extras_erro começa com "etapa:",
+ * ver distribuicao_reabrir). Mesma regra do banco.
+ */
+export function podeReprocessar(l: Pick<AtribuicaoRow, 'resultado' | 'id_deal' | 'extras_erro'>): boolean {
+  if (l.resultado === 'erro') return true
+  if ((l.resultado === 'atribuido' || l.resultado === 'fallback') && !l.id_deal) return true
+  return !!l.id_deal && (l.extras_erro ?? '').startsWith('etapa:')
+}

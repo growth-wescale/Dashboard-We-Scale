@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { desvios, diffRegra, opcoesTimeProprio, rotuloFonteTime, textoBarreira, type RegraRow } from './regras'
+import { desvios, diffRegra, opcoesTimeProprio, podeReprocessar, rotuloFonteTime, textoBarreira, type RegraRow } from './regras'
 
 function regra(p: Partial<RegraRow>): RegraRow {
   return {
@@ -94,5 +94,22 @@ describe('opcoesTimeProprio', () => {
   it('mantém quem já está no time e saiu do cadastro ativo', () => {
     const o = opcoesTimeProprio(pessoas, [{ nome: 'Thiago', peso: 100 }])
     expect(o[o.length - 1]).toEqual({ nome: 'Thiago', rotulo: 'Thiago (fora do cadastro ativo)' })
+  })
+})
+
+describe('podeReprocessar', () => {
+  const base = { resultado: 'atribuido' as const, id_deal: 'd1', extras_erro: null as string | null }
+  it('erro e registro preso sem deal podem', () => {
+    expect(podeReprocessar({ ...base, resultado: 'erro', id_deal: null })).toBe(true)
+    expect(podeReprocessar({ ...base, id_deal: null })).toBe(true)
+    expect(podeReprocessar({ ...base, resultado: 'fallback', id_deal: null })).toBe(true)
+  })
+  it('agendamento que não moveu o deal (extras_erro "etapa:") pode', () => {
+    expect(podeReprocessar({ ...base, extras_erro: 'etapa: PUT deals/d1: HTTP 422' })).toBe(true)
+  })
+  it('deal criado com outro erro de extras, ou sem erro, não pode', () => {
+    expect(podeReprocessar({ ...base, extras_erro: 'tasks: HTTP 500' })).toBe(false)
+    expect(podeReprocessar(base)).toBe(false)
+    expect(podeReprocessar({ ...base, resultado: 'duplicado', id_deal: null })).toBe(false)
   })
 })

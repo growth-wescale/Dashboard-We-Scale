@@ -48,6 +48,10 @@ function proximoExpediente(t: Date): Date {
 const dois = (n: number) => String(n).padStart(2, '0')
 const dataBrt = (d: Date) => { const b = emBrt(d); return `${dois(b.dia)}/${dois(b.mes + 1)}` }
 const horaBrt = (d: Date) => { const b = emBrt(d); return `${dois(b.hora)}:${dois(b.minuto)}` }
+/** Dia em Brasília no formato dos campos de data do RD (dd/mm/aaaa). */
+export function diaBrt(d: Date): string { const b = emBrt(d); return `${dois(b.dia)}/${dois(b.mes + 1)}/${b.ano}` }
+/** "10/12 às 14:00" em Brasília. */
+export function dataHoraCurta(d: Date): string { return `${dataBrt(d)} às ${horaBrt(d)}` }
 
 export function tarefasDeConfirmacao(agendadoEm: Date, reuniao: Date | null): TarefaAgendada[] {
   const quando = reuniao ? `de ${dataBrt(reuniao)} às ${horaBrt(reuniao)}` : ''

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cardStyle, inputStyle, sectionTitleStyle } from '@/components/metas/metasUi'
-import type { AtribuicaoRow, ResultadoAtribuicao } from '@/lib/distribuicao/regras'
+import { podeReprocessar, type AtribuicaoRow, type ResultadoAtribuicao } from '@/lib/distribuicao/regras'
 import { TAMANHOS_PAGINA, useLogAtribuicoes, type FiltrosLog } from '@/hooks/useLogAtribuicoes'
 import { RESULTADO_AJUDA, RESULTADO_VISUAL, botaoTexto, fmtDataHora, pill, td, th } from './ui'
 
@@ -83,7 +83,7 @@ export function LogAtribuicoes({ marcas, sdrs, podeEditar, reprocessando, onRepr
           <tbody>
             {log.linhas.map(l => {
               const rv = RESULTADO_VISUAL[l.resultado]
-              const pendente = l.resultado === 'erro' || ((l.resultado === 'atribuido' || l.resultado === 'fallback') && !l.id_deal)
+              const pendente = podeReprocessar(l)
               return (
                 <tr key={l.id} style={{ borderTop: '1px solid var(--ws-border)' }}>
                   <td style={td}>{fmtDataHora(l.recebido_em)}</td>
@@ -96,6 +96,7 @@ export function LogAtribuicoes({ marcas, sdrs, podeEditar, reprocessando, onRepr
                     {l.contato_reaproveitado && <div style={{ fontSize: 11, color: 'var(--ws-text-secondary)' }}>Ligado ao contato que já existia no RD.</div>}
                     {l.erro_rd && <div style={{ color: 'var(--status-risco)', fontSize: 11 }}>{l.erro_rd.slice(0, 140)}</div>}
                     {l.cof_erro && <div style={{ color: 'var(--status-risco)', fontSize: 11 }}>COF não disparou: {l.cof_erro.slice(0, 120)}</div>}
+                    {l.extras_erro && <div style={{ color: 'var(--status-risco)', fontSize: 11 }}>{l.extras_erro.startsWith('etapa:') ? 'Agendamento não moveu o deal: ' : 'Anotação/tarefa: '}{l.extras_erro.slice(0, 140)}</div>}
                   </td>
                   <td style={td}>{l.nome_sdr ?? (l.resultado === 'fallback' ? 'responsável padrão' : '—')}</td>
                   <td style={{ ...td, whiteSpace: 'normal', fontSize: 11, color: 'var(--ws-text-secondary)', minWidth: 200 }}>{contadoresTexto(l.contadores)}</td>

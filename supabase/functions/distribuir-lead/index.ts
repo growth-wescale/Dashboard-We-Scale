@@ -12,6 +12,11 @@
 //       lead já tinha deal aberto, a anotação da reconversão (deal_pronto.reconversao)
 //   3b. deal criado e a regra tem conversao_cof: registra a conversão no RD Marketing (rdmkt.ts),
 //       que dispara a automação da COF → rpc distribuicao_marcar_cof
+//   3c. regra de agendamento direto (deal_pronto.agendamento, página da VSL do Odonto Legacy):
+//       criar = POST como acima + mover para a Reunião Agendada SQL do SDR; mover/anotar = negócio
+//       que já existe (lido no RD, dono não muda). Etapa, dados da R1, anotação e tarefas de
+//       confirmação em agendaDireta.ts. 'duplicado' com nota_em = lead que já agendou pela página
+//       converteu de novo: anota no negócio existente
 //   4. erro ou fallback → alerta no Teams; 1 linha em sync_execucao (job distribuir_lead,
 //      status 'success' ou 'failure' — a tabela tem CHECK e descarta qualquer outro valor)
 // Responde 200 sempre que o registro foi gravado. 500 só se nem gravar deu. O RD Marketing NÃO
@@ -26,7 +31,8 @@
 // 16/10/2026: o webhook criado pela tela manda o legado, inclusive eventos do CRM ("Tarefa
 // atualizada no RD Station CRM") como conversão — sem regra vigente, são ignorados sem log.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { criarDealNoRd, criarNotaNoRd, criarTarefaNoRd, type DealPronto } from './rd.ts'
+import { criarDealNoRd, criarNotaNoRd, criarTarefaNoRd, lerDealNoRd, montarCorpoDeal, type DealPronto } from './rd.ts'
+import { aplicarAgendamento } from './agendaDireta.ts'
 import { buscarContatosPorEmail, criarContatoNoDeal, escolherContato, ligarDealAoContato, montarNotaReconversao, type ContatoRd } from './contato.ts'
 import { enviarConversaoCof } from './rdmkt.ts'
 
@@ -100,6 +106,7 @@ async function configInt(sb: Sb, chave: string, padrao: number): Promise<number>
 
 /** Passo 3: POST no RD + fechar o registro + alerta. Devolve o que foi gravado. */
 async function criarEFechar(sb: Sb, atribuicaoId: number, marca: string, deal: DealPronto, resultado: string, tentativasAnteriores = 0) {
+  if (deal.agendamento && deal.agendamento.acao !== 'criar') return await agendaEmNegocioExistente(sb, atribuicaoId, marca, deal, tentativasAnteriores)
   const token = await segredo(sb, 'rd_token')
   const tentativas = await configInt(sb, 'retries_rd', 3)
   // Contato que já existe no RD com esse e-mail: o deal nasce sem contato e é ligado a ele.
@@ -146,7 +153,11 @@ async function criarEFechar(sb: Sb, atribuicaoId: number, marca: string, deal: D
         `${marca} · deal ${r.id} criado, mas: ${errosContato.join(' | ').slice(0, 300)} · registro #${atribuicaoId}`)
     }
   }
-  if (r.id && (deal.nota || deal.tarefa || deal.reconversao)) await criarExtras(sb, token, atribuicaoId, marca, deal, r.id)
+  if (r.id && deal.agendamento) {
+    const atuais: Record<string, string | null> = {}
+    for (const c of montarCorpoDeal(deal, true).deal.deal_custom_fields) atuais[c.custom_field_id] = Array.isArray(c.value) ? c.value.join(', ') : c.value
+    await extrasDoAgendamento(sb, token, atribuicaoId, marca, deal, r.id, deal.user_id, atuais)
+  } else if (r.id && (deal.nota || deal.tarefa || deal.reconversao)) await criarExtras(sb, token, atribuicaoId, marca, deal, r.id)
   let cof: string | null = null
   if (r.id && deal.conversao_cof) cof = await dispararCof(sb, atribuicaoId, marca, deal, r.id)
   return { id_deal: r.id ?? null, erro: r.erro ?? null, tentativas: totalTentativas, ...(deal.conversao_cof ? { cof } : {}) }
@@ -165,6 +176,64 @@ async function criarExtras(sb: Sb, token: string, atribuicaoId: number, marca: s
     await alertarTeams(sb, 'Distribuição de leads · nota/tarefa não criada',
       `${marca} · deal ${idDeal} criado, mas: ${erro.slice(0, 300)} · registro #${atribuicaoId}`)
   }
+}
+
+/** Passo 3c (mover/anotar): negócio que já existe. Lê no RD (dono e campos), fecha o registro com o id dele e aplica o agendamento. */
+async function agendaEmNegocioExistente(sb: Sb, atribuicaoId: number, marca: string, deal: DealPronto, tentativasAnteriores: number) {
+  const token = await segredo(sb, 'rd_token')
+  const ag = deal.agendamento!
+  const id = ag.id_deal_existente ?? ''
+  const tentativas = tentativasAnteriores + 1
+  const lido: Awaited<ReturnType<typeof lerDealNoRd>> = id ? await lerDealNoRd(token, id) : { ok: false, status: 0, erro: 'agendamento sem id_deal_existente' }
+  if (!lido.ok || !lido.deal) {
+    const erro = (lido.erro ?? 'negócio não lido').slice(0, 500)
+    await sb.rpc('distribuicao_fechar', { p_id: atribuicaoId, p_id_deal: null, p_erro: erro, p_tentativas: tentativas })
+    await alertarTeams(sb, 'Distribuição de leads · agendamento pela página',
+      `${marca} · ${deal.contato.email} · não consegui ler o deal ${id}: ${erro.slice(0, 250)} · registro #${atribuicaoId} (reprocessar no dashboard)`)
+    return { id_deal: null, erro, tentativas }
+  }
+  const { error: erroFechar } = await sb.rpc('distribuicao_fechar', { p_id: atribuicaoId, p_id_deal: id, p_erro: null, p_tentativas: tentativas })
+  if (erroFechar) {
+    await alertarTeams(sb, 'Distribuição de leads · registro não fechou',
+      `${marca} · ${deal.contato.email} · deal ${id} · registro #${atribuicaoId} · ${String(erroFechar.message).slice(0, 200)}`)
+  }
+  await extrasDoAgendamento(sb, token, atribuicaoId, marca, deal, id, lido.deal.userId ?? deal.user_id, lido.deal.campos)
+  return { id_deal: id, erro: null, tentativas, acao: ag.acao }
+}
+
+/** Etapa, dados da R1, anotação e tarefas do agendamento. Falha na etapa: o negócio fica onde está e o Reprocessar refaz. */
+async function extrasDoAgendamento(sb: Sb, token: string, atribuicaoId: number, marca: string, deal: DealPronto, idDeal: string, userId: string, atuais: Record<string, string | null>) {
+  const r = await aplicarAgendamento(token, deal, idDeal, userId, atuais)
+  const erro = [r.etapaErro, ...r.erros].filter(Boolean).join(' | ').slice(0, 500) || null
+  await sb.rpc('distribuicao_marcar_extras', { p_id: atribuicaoId, p_erro: erro })
+  if (r.etapaErro) {
+    await alertarTeams(sb, 'Distribuição de leads · agendamento pela página não moveu o deal',
+      `${marca} · ${deal.contato.email} · deal ${idDeal} ficou onde estava: ${r.etapaErro.slice(0, 250)} · registro #${atribuicaoId} (Reprocessar refaz)`)
+  } else if (r.erros.length) {
+    await alertarTeams(sb, 'Distribuição de leads · agendamento pela página incompleto',
+      `${marca} · deal ${idDeal}: ${r.erros.join(' | ').slice(0, 300)} · registro #${atribuicaoId}`)
+  }
+  if (r.avisos.length) {
+    await alertarTeams(sb, 'Distribuição de leads · agendamento sem data da R1',
+      `${marca} · ${deal.contato.email} · deal ${idDeal}: a página não mandou a data; criada só a ligação de confirmação · registro #${atribuicaoId}`)
+  }
+}
+
+/** Lead que já agendou pela página converteu de novo: só anota no negócio que existe. */
+async function anotarJaAgendou(sb: Sb, atribuicaoId: number, marca: string, idDeal: string) {
+  let erro: string | null = null
+  try {
+    const token = await segredo(sb, 'rd_token')
+    const { data } = await sb.from('distribuicao_atribuicao').select('deal_pronto').eq('id', atribuicaoId).maybeSingle()
+    const nota: string | null = data?.deal_pronto?.nota ?? null
+    if (!nota) return
+    const lido = await lerDealNoRd(token, idDeal)
+    erro = lido.ok && lido.deal?.userId ? await criarNotaNoRd(token, idDeal, lido.deal.userId, nota) : (lido.erro ?? `deal ${idDeal} sem dono`)
+  } catch (e) {
+    erro = `nota: ${(e as Error)?.message ?? String(e)}`.slice(0, 300)
+  }
+  await sb.rpc('distribuicao_marcar_extras', { p_id: atribuicaoId, p_erro: erro })
+  if (erro) await alertarTeams(sb, 'Distribuição de leads · nota não criada', `${marca} · deal ${idDeal}: ${erro.slice(0, 300)} · registro #${atribuicaoId}`)
 }
 
 /** Passo 3b: conversão da COF no RD Marketing. Falha não desfaz o deal: avisa e fica em cof_erro. */
@@ -195,6 +264,7 @@ async function processarConversao(sb: Sb, c: Conversao, iniciadoEm: string) {
   if (resultado === 'ignorado') return { resultado, motivo: r?.motivo }
   const base = { marca: r.marca, resultado, atribuicao_id: r.atribuicao_id, motivo: r.motivo, nome_sdr: r.nome_sdr }
   if (resultado !== 'atribuido' && resultado !== 'fallback') {
+    if (resultado === 'duplicado' && r.nota_em) await anotarJaAgendou(sb, r.atribuicao_id, r.marca, String(r.nota_em))
     await logar(sb, iniciadoEm, 'success', base)
     return base
   }

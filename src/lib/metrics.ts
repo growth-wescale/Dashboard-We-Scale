@@ -452,6 +452,17 @@ export interface FunnelEventRow {
    * aqui, depois de aplicar a regra — ver eventsInStage.
    */
   rn_deal_etapa_mes?: number | null
+  /**
+   * false = evento do ciclo depois do corte do autoagendamento: não credita o SDR
+   * (ler por `eventoCreditaSdr`). true/nulo = credita como sempre.
+   */
+  credita_sdr?: boolean | null
+  /**
+   * Regra do SQL no autoagendamento (só em ciclo com corte): true = entrada na
+   * "Reunião Agendada SQL" do SDR, que conta como o agendamento; false = entrada
+   * na do Closer que só confirma essa (não conta de novo); nulo = regra de sempre.
+   */
+  sql_conta?: boolean | null
 }
 
 /**
@@ -503,8 +514,16 @@ function idsEtapaObrigatoria(stage: StageKey | null, marca: string | null | unde
   return antesDoCorte ? [ETAPA_SQL_ODONTO_LEGACY] : [ETAPA_SQL_ODONTO_LEGACY, ETAPA_SQL_CLOSER, ETAPA_SQL_SCALE_PARTNER, ETAPA_SQL_FUNIL_TESTE]
 }
 
-/** A etapa não tem trava de funil, ou o id é um dos permitidos para a marca (e o dia, se houver). */
-function etapaPermitida(stage: StageKey | null, idEtapa: string | null | undefined, marca: string | null | undefined, dia?: string | null): boolean {
+/** "Reunião Agendada SQL" do funil do SDR: só conta no ciclo de autoagendamento (sql_conta / corte). */
+const ETAPA_SQL_SDR = '69380917e00ed10014daaa68'
+
+/**
+ * A etapa não tem trava de funil, ou o id é um dos permitidos para a marca (e o dia, se houver).
+ * `sqlConta` (do banco, só em ciclo de autoagendamento) decide antes da trava:
+ * true conta, false não conta, nulo segue a regra de sempre.
+ */
+function etapaPermitida(stage: StageKey | null, idEtapa: string | null | undefined, marca: string | null | undefined, dia?: string | null, sqlConta?: boolean | null): boolean {
+  if (stage === 'Reunião Agendada SQL' && sqlConta != null) return sqlConta
   const ids = idsEtapaObrigatoria(stage, marca, dia)
   return !ids || (!!idEtapa && ids.includes(idEtapa))
 }
@@ -520,10 +539,13 @@ function etapaPermitida(stage: StageKey | null, idEtapa: string | null | undefin
  * do funil macro — mesma regra que `eventsInStage` aplica no histórico.
  */
 export function currentStage(
-  row: Pick<FunnelRow, 'etapa_funil' | 'id_etapa_atual'> & Partial<Pick<FunnelRow, 'marca'>>,
+  row: Pick<FunnelRow, 'etapa_funil' | 'id_etapa_atual'> & Partial<Pick<FunnelRow, 'marca' | 'sdr_sem_credito_desde'>>,
 ): StageKey | null {
   const stage = resolveStage(row.etapa_funil)
   if (!stage) return null
+  // Autoagendamento: o lead agendou sozinho e o negócio está na SQL do SDR esperando
+  // confirmação — já é o agendamento (07/12/2026).
+  if (stage === 'Reunião Agendada SQL' && row.sdr_sem_credito_desde && row.id_etapa_atual === ETAPA_SQL_SDR) return stage
   return etapaPermitida(stage, row.id_etapa_atual, row.marca) ? stage : null
 }
 
@@ -564,7 +586,7 @@ export function eventsInStage(
 
   const elegiveis = events.filter(e => {
     if (resolveStage(e.etapa_canonica) !== alvo) return false
-    if (!etapaPermitida(alvo, e.id_etapa, e.marca_deal, e.dia)) return false
+    if (!etapaPermitida(alvo, e.id_etapa, e.marca_deal, e.dia, e.sql_conta)) return false
     if (cohort) {
       if (!cohort.has(dealKey({ id_lead: e.id_deal, ciclo: e.ciclo }))) return false
     } else if (!isInWindow(e.dia, win)) return false

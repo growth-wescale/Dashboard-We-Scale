@@ -50,6 +50,18 @@ export interface FunnelRow {
   eh_resgate?: boolean | null
   /** Perda que fechou o ciclo anterior (só em `ciclo > 1`). */
   data_perda_anterior?: string | null
+  /**
+   * Campo "Origem do Agendamento" do RD (cru; nulo = vazio, que conta como "SDR manual").
+   * Quem agendou a R1: "SDR manual", "Autoagendamento (página)", "Bot WhatsApp"...
+   */
+  origem_agendamento?: string | null
+  /**
+   * Instante a partir do qual o SDR perde o crédito deste ciclo: o lead agendou
+   * sozinho (autoagendamento, bot ou consultor IA) em 01/12/2026 ou depois.
+   * Regra na view (`vw_ciclo_autoagendamento`); ler por `sdrCreditado()`
+   * (`src/lib/creditoSdr.ts`), nunca comparar à mão.
+   */
+  sdr_sem_credito_desde?: string | null
   /** Etapa crua do RD; precisa passar por resolveStage() antes de contar. */
   etapa_funil: string | null
   /**

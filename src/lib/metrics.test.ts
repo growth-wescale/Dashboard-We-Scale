@@ -907,3 +907,33 @@ describe('Ganho no Funil de teste (Kebabs, 17/11/2026)', () => {
     expect(isSale({ status_atual: 'Ganho' })).toBe(true)
   })
 })
+
+describe('SQL do autoagendamento (sql_conta, 07/12/2026)', () => {
+  const DEZ = toWindow(null, { from: '2026-12-01', to: '2026-12-31' })
+  const SDR = '69380917e00ed10014daaa68'
+  const CLOSER = '69b1badfe1def700137f1b89'
+  const ev = (id_etapa: string, dia: string, sql_conta: boolean | null, ciclo = 1) => ({
+    id_deal: 'd1', dia, etapa_canonica: 'Reunião Agendada SQL', id_etapa, ciclo, marca_deal: 'Odonto Legacy', sql_conta,
+  })
+  const passagens = modes({ eventSource: 'passages' })
+
+  it('entrada na SQL do SDR conta e a do Closer que só confirma não conta de novo', () => {
+    const eventos = [ev(SDR, '2026-12-09', true), ev(CLOSER, '2026-12-10', false)]
+    expect(countStageEvents(eventos, 'Reunião Agendada SQL', DEZ, passagens)).toBe(1)
+  })
+
+  it('reagendamento pelo Closer depois de No Show conta de novo', () => {
+    const eventos = [ev(SDR, '2026-12-09', true), ev(CLOSER, '2026-12-15', null)]
+    expect(countStageEvents(eventos, 'Reunião Agendada SQL', DEZ, passagens)).toBe(2)
+  })
+
+  it('sem corte a SQL do SDR continua fora, como sempre', () => {
+    const eventos = [ev(SDR, '2026-12-09', null)]
+    expect(countStageEvents(eventos, 'Reunião Agendada SQL', DEZ, passagens)).toBe(0)
+  })
+
+  it('Funil Atual: negócio com corte parado na SQL do SDR conta no SQL', () => {
+    expect(currentStage({ etapa_funil: 'Reunião Agendada SQL', id_etapa_atual: SDR, marca: 'Odonto Legacy', sdr_sem_credito_desde: '2026-12-09T12:05:00+00:00' })).toBe('Reunião Agendada SQL')
+    expect(currentStage({ etapa_funil: 'Reunião Agendada SQL', id_etapa_atual: SDR, marca: 'Odonto Legacy', sdr_sem_credito_desde: null })).toBeNull()
+  })
+})

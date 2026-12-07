@@ -1,8 +1,10 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // Ajusta o campo Marca no RD CRM (27/10/2026).
-//  ?acao=campo[&opcao=X&depois=Y] -> garante a opção X no campo Marca, logo depois de Y
-//     (padrão: "Scale Partner Beauty" depois de "Scale Partner"; 17/11/2026: "Kebabs")
+//  ?acao=campo[&campo=marca|origem_agendamento|canal_conexao&opcao=X&depois=Y] -> garante a opção X no campo, logo depois de Y
+//     (padrão: campo Marca, "Scale Partner Beauty" depois de "Scale Partner"; 17/11/2026: "Kebabs";
+//     07/12/2026: "Closer direto" e "Não identificado" em Origem do Agendamento; "Página de agendamento"
+//     em Canal de Conexão)
 //  ?acao=deal&max=40[&tabela=...] -> troca a Marca dos deals da tabela-plano (id, marca_alvo, aplicado_em, http, resultado;
 //     fonte_alvo opcional grava também a Fonte Macro, obrigatória no RD). Só aceita tabelas de TABELAS.
 // Toda escrita é confirmada com GET antes de marcar como aplicada.
@@ -11,6 +13,12 @@ const RD = "https://crm.rdstation.com/api/v1";
 const CAMPO_MARCA = "69600aafd006b100155e4066";
 const NOVA_OPCAO = "Scale Partner Beauty";
 const CAMPO_FONTE_MACRO = "6a8c4f1b06873300248bbff5";
+// Campos em que ?acao=campo pode criar opção.
+const CAMPOS: Record<string, string> = {
+  marca: CAMPO_MARCA,
+  origem_agendamento: "6a4b9eefa44fd20024133ede",
+  canal_conexao: "69cd30d825c4ee001712b661",
+};
 // 04/11/2026: 4 deals sem Marca criados pela automação antiga "OdontoScale > CRM (Limpo)".
 const TABELAS = ["_ajuste_marca_20261027", "_ajuste_marca_20261104"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -51,25 +59,29 @@ Deno.serve(async (req: Request) => {
     if (!token) throw new Error("sem token");
 
     if (acao === "campo") {
+      const nomeCampo = u.searchParams.get("campo") || "marca";
+      const campoId = CAMPOS[nomeCampo];
+      if (!campoId) return Response.json({ erro: "campo nao permitido" }, { status: 400 });
       // deno-lint-ignore no-explicit-any
-      const g = await call(token, "/custom_fields/" + CAMPO_MARCA); const atual = (g.body as any)?.opts as string[] | undefined;
+      const g = await call(token, "/custom_fields/" + campoId); const antes = g.body as any; const atual = antes?.opts as string[] | undefined;
       if (!Array.isArray(atual)) throw new Error("nao li as opcoes do campo: " + g.status);
       const NOVA = (u.searchParams.get("opcao") || NOVA_OPCAO).trim();
-      const depois = u.searchParams.get("depois") || "Scale Partner";
-      if (atual.includes(NOVA)) return Response.json({ acao, ja_existia: true, opts: atual });
-      const i = atual.indexOf(depois);
+      const depois = u.searchParams.get("depois") || (nomeCampo === "marca" ? "Scale Partner" : "");
+      if (atual.includes(NOVA)) return Response.json({ acao, campo: nomeCampo, ja_existia: true, opts: atual });
+      const i = depois ? atual.indexOf(depois) : -1;
       const novas = i >= 0 ? [...atual.slice(0, i + 1), NOVA, ...atual.slice(i + 1)] : [...atual, NOVA];
+      // deno-lint-ignore no-explicit-any
+      const regras = (b: any) => JSON.stringify({ required: b?.required, required_rules: b?.required_rules, visible: b?.visible });
       const tentativas = [];
       for (const corpo of [{ custom_field: { opts: novas } }, { opts: novas }]) {
-        const put = await call(token, "/custom_fields/" + CAMPO_MARCA, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+        const put = await call(token, "/custom_fields/" + campoId, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         await sleep(500);
         // deno-lint-ignore no-explicit-any
-        const v = await call(token, "/custom_fields/" + CAMPO_MARCA); const opts = (v.body as any)?.opts as string[] | undefined;
-        // deno-lint-ignore no-explicit-any
-        tentativas.push({ formato: Object.keys(corpo)[0], http: put.status, required: (v.body as any)?.required, ok: !!opts?.includes(NOVA) });
-        if (opts?.includes(NOVA)) return Response.json({ acao, criada: true, tentativas, opts });
+        const v = await call(token, "/custom_fields/" + campoId); const depoisBody = v.body as any; const opts = depoisBody?.opts as string[] | undefined;
+        tentativas.push({ formato: Object.keys(corpo)[0], http: put.status, regras_iguais: regras(antes) === regras(depoisBody), ok: !!opts?.includes(NOVA) });
+        if (opts?.includes(NOVA)) return Response.json({ acao, campo: nomeCampo, criada: true, tentativas, opts, regras_antes: regras(antes), regras_depois: regras(depoisBody) });
       }
-      return Response.json({ acao, criada: false, tentativas }, { status: 500 });
+      return Response.json({ acao, campo: nomeCampo, criada: false, tentativas }, { status: 500 });
     }
 
     if (acao === "deal") {

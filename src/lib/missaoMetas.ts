@@ -12,11 +12,16 @@ export function pacingTrimestre(hoje: string) {
   const fim = Date.parse(MISSAO.fim + 'T00:00:00Z')
   return Math.max(0, Math.min(1, (Date.parse(hoje + 'T00:00:00Z') - inicio + dia) / (fim - inicio + dia)))
 }
-export const FRENTES_MISSAO = [
-  { marca: 'Inpot', investimento: 90_000 },
-  { marca: 'Eletrovias', investimento: 76_000 },
-  { marca: 'Lisô Laser', investimento: 72_000 },
-] as const
+// Verbas por mês: outubro/novembro preservados; dezembro revisado por Gabriel em 08/12/2026.
+// Não transportar orçamento para meses sem plano aprovado.
+const ORCAMENTOS_MISSAO: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  Inpot: { '2026-10-01': 36_000, '2026-11-01': 36_000, '2026-12-01': 19_567 },
+  Eletrovias: { '2026-10-01': 28_000, '2026-11-01': 28_000, '2026-12-01': 6_215 },
+  'Lisô Laser': { '2026-10-01': 28_800, '2026-11-01': 28_800, '2026-12-01': 1_800 },
+}
+export const FRENTES_MISSAO = ['Inpot', 'Eletrovias', 'Lisô Laser'].map(marca => ({
+  marca, investimento: Object.values(ORCAMENTOS_MISSAO[marca]).reduce((s, valor) => s + valor, 0),
+}))
 // Mesmo recorte de marcas do quadro de Vendas enviado para a Missão.
 export const MARCAS_META_PERIODO_MISSAO = [
   'Oral Unic', 'Inpot', 'Eletrovias', 'Lisô Laser', 'B2Case', 'Viva', 'Instituto do Autismo',
@@ -58,8 +63,7 @@ export function captacaoMissao(dados: DadosMissao, marca: string) {
   const leads = (dados.leads ?? []).filter(r => r.marca === marca && r.dia >= inicio && r.dia <= dados.hoje)
   const mql = marketingMqlRows(leads).length
   const metaMql = funilInversoMissao(dados.metas, marca, inicio).mql
-  const investimento = FRENTES_MISSAO.find(f => f.marca === marca)?.investimento ?? 0
-  const gasto = pacingMissao(dados.midia, marca, investimento, dados.hoje).gasto
+  const gasto = pacingMissao(dados.midia, marca, dados.hoje).gasto
   return { mql, metaMql, cpmql: mql > 0 ? gasto / mql : null, metaCpMql: CP_MQL_MISSAO[marca] }
 }
 
@@ -162,25 +166,24 @@ export function etapasMissao(rows: EtapaMissaoRow[], marca: string, inicio: stri
   return { sql: sql.size, sal: sal.size }
 }
 
-export function orcamentoMensalMissao(marca: string, investimento: number, indice: number): number | null {
-  if (indice < 0 || indice > 2) return null
-  return marca === 'Eletrovias' ? [28_000, 28_000, 20_000][indice] : investimento * [0.4, 0.4, 0.2][indice]
+export function orcamentoMensalMissao(marca: string, indice: number): number | null {
+  const mes = MESES_MISSAO[indice]
+  return mes ? ORCAMENTOS_MISSAO[marca]?.[mes] ?? null : null
 }
 
 /** Estimativa de MQLs pagos no mês com a verba planejada e o CP-MQL meta. */
 export function projecaoMqlMidia(marca: string, mes: string): { orcamento: number; mql: number } | null {
   const indice = MESES_MISSAO.indexOf(mes as typeof MESES_MISSAO[number])
-  const investimento = FRENTES_MISSAO.find(f => f.marca === marca)?.investimento
   const custoMeta = CP_MQL_MISSAO[marca]
-  if (investimento === undefined || !Number.isFinite(custoMeta) || custoMeta <= 0) return null
-  const orcamento = orcamentoMensalMissao(marca, investimento, indice)
+  if (!Number.isFinite(custoMeta) || custoMeta <= 0) return null
+  const orcamento = orcamentoMensalMissao(marca, indice)
   return orcamento === null ? null : { orcamento, mql: Math.round(orcamento / custoMeta) }
 }
 
-export function pacingMissao(rows: MidiaMissaoRow[], marca: string, investimento: number, hoje: string) {
+export function pacingMissao(rows: MidiaMissaoRow[], marca: string, hoje: string) {
   const inicio = hoje.slice(0, 7) + '-01'
   const indice = MESES_MISSAO.indexOf(inicio as typeof MESES_MISSAO[number])
-  const orcamento = orcamentoMensalMissao(marca, investimento, indice)
+  const orcamento = orcamentoMensalMissao(marca, indice)
   const vistos = new Set<string>()
   let gasto = 0
   for (const r of rows) {

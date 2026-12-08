@@ -946,6 +946,13 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 8. Pendências conhecidas
 
+- [ ] **Origem do Agendamento obrigatória (retroativo feito em 07/12/2026).** Junior: deixar o campo
+  visível e obrigatório nas etapas da spec (seção 4.1: Reunião Agendada SQL e No Show do SDR e da
+  Prospecção Ativa, Reunião Agendada SQL do Scale Partner e todas as etapas do Closer), avisar o time
+  ("SDR manual" ao agendar; não trocar a Origem de negócio da página), apagar no RD os 8 negócios de
+  teste (A/B/C do E2E e A–E da cadência 49) e, no dia seguinte, conferir se o bot das outras marcas ainda
+  consegue pôr negócio na SQL do SDR (se o RD recusar, tirar a obrigatoriedade só dessa etapa).
+  Gabriel: criar e mandar na conversão os campos da R1 (data e hora ISO, ID, status, link, Closer)
 - [ ] **Agendamento direto (07/12/2026): congelar o corte do crédito do SDR.** `vw_ciclo_autoagendamento`
   decide pelo valor ATUAL de "Origem do Agendamento": se alguém trocar a Origem de um negócio criado ou
   movido pela página (ou ele for perdido e reagendado pelo SDR num ciclo novo), o ciclo da página volta
@@ -1079,6 +1086,32 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-07 (3) — Retroativo da "Origem do Agendamento" no RD
+
+Parte do agendamento direto (spec, seção 4.6). Antes de o campo virar obrigatório, ele foi preenchido no
+RD em todos os negócios das etapas de agendamento em diante (plano `_origem_agendamento_20261207`, com o
+valor que o dashboard já mostrava: SDR manual, Closer direto ou Não identificado), junto com os
+obrigatórios vazios da etapa (Fonte Macro, Tipo de R1, Cidade/Estado, Closer), pela Edge Function
+`preencher-campos-rd`.
+
+Rodou na noite de 07/12, das 22h às 23h57 (horário pedido pelo Junior): pg_cron
+`retro_origem_agendamento_20261207` chamando `retro_origem_proximo_lote()`, que só roda das 22h às 5h de
+Brasília, desliga o disjuntor com motivo próprio, manda 1 lote de 40 por vez e, ao terminar, religa o
+disjuntor e se desagenda. 39 lotes: 1.532 aplicados (1 deles no teste da tarde), 0 recusas (o No Show
+também aceitou), 0 motivos de perda alterados, 12 só no banco. Disjuntor religado às 23h57, sem escrita
+de automação (`rd_escrita_propria`, `automacao_rate_guard`) nem troca de dono nos negócios do lote. O
+sync gravou 58 `mudanca_origem_agendamento` e 26 `mudanca_fonte_macro`.
+
+Conferido às 00h14 de 08/12: o espelho tem os 1.532 com o valor do plano; nos 1.260 ciclos atuais desses
+negócios o dashboard mostra exatamente o valor do plano; a Fonte dos 45 preenchidos segue "Sem
+Classificação". O md5 dos ciclos de antes de dezembro mudou (`24ecb2dd…` → `42e4de5f…`; mesmas 10.969
+linhas; SDR manual 1.206 → 1.207) por trabalho do time depois da medição, não pelo retroativo: o negócio
+`6b072d88157a0c001f08e01c` (Eletrovias, criado em novembro) foi agendado em 07/12 às 19h16 com "SDR
+manual". Só 2 negócios antigos tiveram movimento real nesse intervalo.
+
+**Não apagar `_origem_agendamento_20261207`:** `vw_funil_vendas` lê `fonte_preenchida` dela. Próximos
+passos do Junior na seção 8.
 
 ### 2026-12-07 (2) — Distribuição: agendamento direto pela página da VSL do Odonto Legacy
 

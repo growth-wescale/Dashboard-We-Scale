@@ -61,7 +61,7 @@ function Marca({ frente, dados, noTrimestre }: { frente: typeof FRENTES_MISSAO[n
   const referencia = Number(dados.hoje.slice(-2)) / daysInMonth(dados.hoje.slice(0, 7))
   const captacao = captacaoMissao(dados, frente.marca)
   const projecao = projecaoMqlMidia(frente.marca, mes)
-  const pacing = pacingMissao(dados.midia, frente.marca, frente.investimento, dados.hoje)
+  const pacing = pacingMissao(dados.midia, frente.marca, dados.hoje)
   const etapas = etapasMissao(dados.etapas, frente.marca, mes, dados.hoje)
   const funil = funilInversoMissao(dados.metas, frente.marca, mes)
   return <div className="missao-coluna-marca" style={{ '--missao-marca-accent': BRAND_ACCENT[frente.marca] } as React.CSSProperties}>
@@ -127,11 +127,11 @@ function MetaPeriodo({ dados }: { dados: DadosMissao }) {
 function Plano() {
   return <section className="missao-section" aria-labelledby="missao-plano">
     <h2 id="missao-plano">Plano de investimento</h2>
-    <p className="missao-muted">R$ 238.000 nas três prioritárias. Inpot e Lisô Laser mantêm 40% / 40% / 20% da mídia; Eletrovias: R$ 28.000 / R$ 28.000 / R$ 20.000. Não há rateio da receita.</p>
+    <p className="missao-muted">Plano mensal das três marcas prioritárias. Verbas de dezembro revisadas em 08/12/2026; outubro e novembro preservados. Não há rateio da receita.</p>
     <div className="missao-tabela-scroll" tabIndex={0} role="region" aria-label="Orçamento por marca e mês"><table>
       <thead><tr><th scope="col">Marca</th>{MESES_MISSAO.map(mes => <th scope="col" key={mes}>{shortMonth(mes)}</th>)}<th scope="col">Trimestre</th></tr></thead>
-      <tbody>{FRENTES_MISSAO.map(f => <tr key={f.marca}><th scope="row">{f.marca}</th>{MESES_MISSAO.map((_, i) => <td key={i}>{money(orcamentoMensalMissao(f.marca, f.investimento, i) ?? 0)}</td>)}<td>{money(f.investimento)}</td></tr>)}</tbody>
-      <tfoot><tr><th scope="row">Total prioritárias</th>{MESES_MISSAO.map((_, i) => <td key={i}>{money(FRENTES_MISSAO.reduce((s, f) => s + (orcamentoMensalMissao(f.marca, f.investimento, i) ?? 0), 0))}</td>)}<td>{money(238_000)}</td></tr></tfoot>
+      <tbody>{FRENTES_MISSAO.map(f => <tr key={f.marca}><th scope="row">{f.marca}</th>{MESES_MISSAO.map((_, i) => <td key={i}>{money(orcamentoMensalMissao(f.marca, i) ?? 0)}</td>)}<td>{money(f.investimento)}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row">Total prioritárias</th>{MESES_MISSAO.map((_, i) => <td key={i}>{money(FRENTES_MISSAO.reduce((s, f) => s + (orcamentoMensalMissao(f.marca, i) ?? 0), 0))}</td>)}<td>{money(FRENTES_MISSAO.reduce((s, f) => s + f.investimento, 0))}</td></tr></tfoot>
     </table></div>
     <div className="missao-secundarias"><p><strong>Viva</strong>R$ 4.000 / mês · R$ 12.000 adicionais no trimestre.</p><p><strong>Oral Unic</strong>Orçamento mínimo a definir, adicional.</p><p><strong>B2Case</strong>Sem novo investimento de mídia. Histórico e receita preservados.</p></div>
   </section>
@@ -167,7 +167,7 @@ function MissaoConteudo() {
   const ate = mes === mesAtual ? hoje : `${mes}-${daysInMonth(mes)}`
   const dados = useMissaoResumo(ate)
   return <div className="missao-page">
-    <header className="missao-header"><div><p className="missao-kicker">Metas · reta final de 2026</p><h1>Missão Impossível</h1><p>Uma meta de receita. Todas as marcas na conquista.</p></div>
+    <header className="missao-header"><div><p className="missao-kicker">Metas · acompanhamento de resultados</p><h1>Meta 2027</h1><p>Uma meta de receita. Todas as marcas na conquista.</p></div>
       <label>Mês de referência{' '}
         <select value={mes} onChange={e => setEscolha(e.target.value)}>
           {[...new Set([...MESES_MISSAO.map(value => value.slice(0, 7)).filter(value => value <= mesAtual), mesAtual])].map(value =>

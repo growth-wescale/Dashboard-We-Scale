@@ -1,4 +1,16 @@
-# Missão Impossível — acompanhamento isolado de metas
+# Meta 2027 — acompanhamento isolado de metas
+
+## Revisão de dezembro — 08/12/2026
+
+Título alterado para **Meta 2027**. O nome não redefine os placares: valores,
+períodos e critérios de receita de 2026 permanecem, sem novas metas de 2027.
+Verbas mensais confirmadas por Gabriel: Inpot R$ 19.567; Eletrovias R$ 6.215;
+Lisô Laser R$ 1.800. Aplicadas à projeção de MQL Inbound, pacing e tabela do
+plano. Projeções, com CP-MQL meta preservado: 89, 168 e 6 MQLs, respectivamente.
+Dezembro soma R$ 27.582; o plano trimestral revisado soma R$ 213.182.
+Outubro/novembro preservados; mês sem verba aprovada continua sem projeção.
+Investimento realizado, metas do funil inverso e consultas não são alterados.
+Os rateios 40/40/20 descritos no histórico abaixo foram superados para dezembro.
 
 ## Recorte dos placares — 01/12/2026
 

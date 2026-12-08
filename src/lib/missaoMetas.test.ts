@@ -9,8 +9,9 @@ describe('Missão: metas publicadas sem alterações comerciais', () => {
   it('projeta MQLs pagos pela verba mensal e CP-MQL meta, sem usar gasto ou MQL realizado', () => {
     expect(projecaoMqlMidia('Inpot', '2026-10-01')).toEqual({ orcamento: 36_000, mql: 164 })
     expect(projecaoMqlMidia('Eletrovias', '2026-10-01')).toEqual({ orcamento: 28_000, mql: 757 })
-    expect(projecaoMqlMidia('Eletrovias', '2026-12-01')).toEqual({ orcamento: 20_000, mql: 541 })
-    expect(projecaoMqlMidia('Lisô Laser', '2026-12-01')).toEqual({ orcamento: 14_400, mql: 48 })
+    expect(projecaoMqlMidia('Eletrovias', '2026-12-01')).toEqual({ orcamento: 6_215, mql: 168 })
+    expect(projecaoMqlMidia('Lisô Laser', '2026-12-01')).toEqual({ orcamento: 1_800, mql: 6 })
+    expect(projecaoMqlMidia('Inpot', '2026-12-01')).toEqual({ orcamento: 19_567, mql: 89 })
     expect(projecaoMqlMidia('Inpot', '2027-01-01')).toBeNull()
   })
   it('MQL preserva dedupe, classificação, marca e período; CP-MQL é razão dos totais', () => {
@@ -148,24 +149,42 @@ describe('Missão: realizado', () => {
 })
 
 describe('Missão: pacing mensal', () => {
-  it('Eletrovias usa 28 mil, 28 mil e 20 mil; mantém orçamento trimestral de 76 mil', () => {
-    const valores = MESES_MISSAO.map(m => pacingMissao([], 'Eletrovias', 76_000, m).orcamento)
-    expect(valores).toEqual([28_000, 28_000, 20_000])
-    expect(valores.reduce<number>((s, v) => s + (v ?? 0), 0)).toBe(76_000)
-    expect(pacingMissao([], 'Eletrovias', 76_000, '2026-10-07').previsto).toBeCloseTo(28_000 * 7 / 31)
-    expect(pacingMissao([], 'Lisô Laser', 72_000, '2026-10-07').orcamento).toBe(28_800)
-    expect(pacingMissao([], 'Eletrovias', 76_000, '2027-01-01').orcamento).toBeNull()
+  it.each([
+    ['Inpot', 36_000, 19_567, 89],
+    ['Eletrovias', 28_000, 6_215, 168],
+    ['Lisô Laser', 28_800, 1_800, 6],
+  ] as const)('preserva histórico e usa a verba aprovada de %s em toda a projeção', (marca, anterior, dezembro, mql) => {
+    for (const mes of ['2026-10-01', '2026-11-01']) {
+      expect(pacingMissao([], marca, mes).orcamento).toBe(anterior)
+      expect(projecaoMqlMidia(marca, mes)?.orcamento).toBe(anterior)
+    }
+    const row = { id: 'gasto', marca, dia: '2026-12-01', canal: 'meta', spend_brl: 100 }
+    const pacing = pacingMissao([row, row, { ...row, id: 'fora', dia: '2026-11-30' }], marca, '2026-12-08')
+    expect(pacing.gasto).toBe(100)
+    expect(pacing.orcamento).toBe(dezembro)
+    expect(pacing.previsto).toBeCloseTo(dezembro * 8 / 31)
+    expect(pacing.ritmo).toBeCloseTo(100 / (dezembro * 8 / 31))
+    expect(projecaoMqlMidia(marca, '2026-12-01')).toEqual({ orcamento: dezembro, mql })
+    expect(projecaoMqlMidia(marca, '2027-01-01')).toBeNull()
+  })
+  it('Eletrovias preserva outubro e novembro e aplica revisão de dezembro', () => {
+    const valores = MESES_MISSAO.map(m => pacingMissao([], 'Eletrovias', m).orcamento)
+    expect(valores).toEqual([28_000, 28_000, 6_215])
+    expect(valores.reduce<number>((s, v) => s + (v ?? 0), 0)).toBe(62_215)
+    expect(pacingMissao([], 'Eletrovias', '2026-10-07').previsto).toBeCloseTo(28_000 * 7 / 31)
+    expect(pacingMissao([], 'Lisô Laser', '2026-10-07').orcamento).toBe(28_800)
+    expect(pacingMissao([], 'Eletrovias', '2027-01-01').orcamento).toBeNull()
   })
   it('rateia só orçamento, soma mídia até hoje e marca proporção de dias corridos', () => {
     const row = { id: 'm1', marca: 'Inpot', dia: '2026-10-01', canal: 'meta', spend_brl: 100 }
-    const r = pacingMissao([row, row, { ...row, id: 'm2', spend_brl: 200, canal: 'google' }, { ...row, id: 'futuro', dia: '2026-10-08' }], 'Inpot', 90_000, '2026-10-07')
+    const r = pacingMissao([row, row, { ...row, id: 'm2', spend_brl: 200, canal: 'google' }, { ...row, id: 'futuro', dia: '2026-10-08' }], 'Inpot', '2026-10-07')
     expect(r.gasto).toBe(300); expect(r.orcamento).toBe(36_000)
     expect(r.previsto).toBeCloseTo(36_000 * 7 / 31)
     expect(r.ritmo).toBeCloseTo(300 / (36_000 * 7 / 31))
   })
-  it('dezembro recebe 20%; não inventa orçamento fora da missão', () => {
-    expect(pacingMissao([], 'Inpot', 90_000, '2026-12-31').orcamento).toBe(18_000)
-    expect(pacingMissao([], 'Inpot', 90_000, '2027-01-01').orcamento).toBeNull()
+  it('dezembro usa verba revisada; não inventa orçamento fora do plano', () => {
+    expect(pacingMissao([], 'Inpot', '2026-12-31').orcamento).toBe(19_567)
+    expect(pacingMissao([], 'Inpot', '2027-01-01').orcamento).toBeNull()
     expect(proximoDia('2026-12-31')).toBe('2027-01-01')
   })
 })

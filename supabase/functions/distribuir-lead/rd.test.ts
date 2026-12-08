@@ -157,9 +157,18 @@ describe('campos do agendamento', () => {
     expect(valor(c, CF.tipoR1)).toBe('Individual')
     expect(valor(camposDaR1(ag, null), CF.dataR1)).toBeUndefined()
   })
+  it('R1: Data e hora (Brasília), Link e ID do agendamento nos campos de texto do CRM', () => {
+    const c = camposDaR1(ag, new Date('2026-12-10T01:30:00Z')) // 09/12 22:30 em Brasília
+    expect(valor(c, CF.dataHoraR1)).toBe('09/12/2026 22:30')
+    expect(valor(c, CF.linkR1)).toBe('https://meet/x')
+    expect(valor(c, CF.idAgendamento)).toBe('r1')
+    const vazio = camposDaR1({ ...ag, link: null, reserva_id: null }, null)
+    for (const id of [CF.dataHoraR1, CF.linkR1, CF.idAgendamento]) expect(valor(vazio, id)).toBeUndefined()
+  })
   it('R1 só data e status (lead que agendou de novo)', () => {
     const c = camposDaR1(ag, new Date('2026-12-09T17:00:00Z'), true)
-    expect(c.map(x => x.custom_field_id).sort()).toEqual([CF.dataR1, CF.statusR1].sort())
+    expect(c.map(x => x.custom_field_id).sort()).toEqual([CF.dataR1, CF.statusR1, CF.dataHoraR1, CF.linkR1, CF.idAgendamento].sort())
+    expect(valor(c, CF.dataHoraR1)).toBe('09/12/2026 14:00')
   })
 })
 

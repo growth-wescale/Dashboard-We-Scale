@@ -50,6 +50,8 @@ const dataBrt = (d: Date) => { const b = emBrt(d); return `${dois(b.dia)}/${dois
 const horaBrt = (d: Date) => { const b = emBrt(d); return `${dois(b.hora)}:${dois(b.minuto)}` }
 /** Dia em Brasília no formato dos campos de data do RD (dd/mm/aaaa). */
 export function diaBrt(d: Date): string { const b = emBrt(d); return `${dois(b.dia)}/${dois(b.mes + 1)}/${b.ano}` }
+/** "10/12/2026 14:00" em Brasília (campo de texto "Data e hora da R1" do CRM). */
+export function dataHoraBrt(d: Date): string { return `${diaBrt(d)} ${horaBrt(d)}` }
 /** "10/12 às 14:00" em Brasília. */
 export function dataHoraCurta(d: Date): string { return `${dataBrt(d)} às ${horaBrt(d)}` }
 

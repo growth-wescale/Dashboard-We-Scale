@@ -11,7 +11,7 @@
 // inteira em erros de rede ("error sending request for url (...?token=XXX)"); sem isso o token
 // iria parar em erro_rd (view lida pela chave anon), em sync_execucao e no Teams.
 import type { Reconversao } from './contato.ts'
-import { diaBrt, type TarefaAgendada } from './agendamento.ts'
+import { dataHoraBrt, diaBrt, type TarefaAgendada } from './agendamento.ts'
 
 export type DealPronto = {
   name: string
@@ -80,6 +80,10 @@ export const CF = {
   closer: '69e242a4cf6bc60013948e4e',
   tipoR1: '6af3226d307c22002371c944',
   canalConexao: '69cd30d825c4ee001712b661',
+  // campos de texto criados em 08/12/2026 (mesmos nomes do RD Marketing)
+  dataHoraR1: '6b180649ce55b3001d878f48',
+  linkR1: '6b1806c5e96418001dfc0f49',
+  idAgendamento: '6b1806c3ce55b30025879034',
 } as const
 
 type CustomField = { custom_field_id: string; value: string | string[] }
@@ -270,11 +274,16 @@ export function camposDaEtapa(ag: AgendamentoPronto, atuais: Record<string, stri
   return c
 }
 
-/** Dados da R1. `soDataEStatus`: lead que agendou de novo num negócio já agendado. */
+/** Dados da R1. `soDataEStatus`: lead que agendou de novo num negócio já agendado (data, hora,
+ *  status, link e ID do agendamento novo; Closer e Tipo ficam como estão). */
 export function camposDaR1(ag: AgendamentoPronto, reuniao: Date | null, soDataEStatus = false): CampoDeal[] {
   const c: CampoDeal[] = []
-  if (reuniao) c.push({ custom_field_id: CF.dataR1, value: diaBrt(reuniao) })
+  if (reuniao) c.push({ custom_field_id: CF.dataR1, value: diaBrt(reuniao) }, { custom_field_id: CF.dataHoraR1, value: dataHoraBrt(reuniao) })
   c.push({ custom_field_id: CF.statusR1, value: ag.status })
+  const link = texto(ag.link)
+  if (link) c.push({ custom_field_id: CF.linkR1, value: link })
+  const reserva = texto(ag.reserva_id)
+  if (reserva) c.push({ custom_field_id: CF.idAgendamento, value: reserva })
   if (!soDataEStatus) {
     c.push({ custom_field_id: CF.closer, value: ag.closer }, { custom_field_id: CF.tipoR1, value: ag.tipo_r1 })
   }

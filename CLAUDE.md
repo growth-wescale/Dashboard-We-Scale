@@ -284,11 +284,12 @@ sem filtro; formato legado `leads[]`, identificador em
   `time_da_marca` diz de qual marca das metas sai o time (aqui `Odonto Scale`). A decisão sai de
   `distribuicao_agendamento_caso`: negócio aberto da marca no SDR antes da SQL (Novo MQL a Conexão) ou
   no No Show → **mover** (dono não muda, sem rodízio); na SQL do SDR ou no funil do Closer → **anotar**
-  (só Data/Status da R1, anotação e 1 ligação); fora disso → **criar** (rodízio, fonte do RD
+  (só os dados da R1 nova, anotação e 1 ligação); fora disso → **criar** (rodízio, fonte do RD
   "Autoagendamento (página)", que deixa o negócio fora da cadência 49). Criar e mover: PUT para a
   Reunião Agendada SQL do SDR com Origem do Agendamento = Autoagendamento (página), Canal de Conexão =
   Página de agendamento e Cidade/Estado/Fonte Macro só se estiverem vazios ("Não identificado" sem
-  valor na conversão), **GET confere a etapa**, PUT com Data/Status/Closer/Tipo da R1, anotação e
+  valor na conversão), **GET confere a etapa**, PUT com Data da R1 (dia), Data e hora da R1, Status,
+  Link, ID do agendamento, Closer e Tipo (os 3 de texto existem no CRM desde 08/12), anotação e
   tarefas de confirmação (ligação 1 h depois, dentro do expediente; WhatsApp na véspera às 18h e 2 h
   antes; `agendamento.ts`). Sem COF nem e-mail D0. Negócio que não mudou de etapa = `extras_erro`
   `'etapa: …'` + alerta no Teams, e o Reprocessar refaz como mover. **Antes de mover ou anotar, a
@@ -297,9 +298,12 @@ sem filtro; formato legado `leads[]`, identificador em
   sem trazer de volta nem sobrescrever a origem. O registro guarda a ação que aconteceu de fato. Lead que já agendou pela página e
   converte no formulário do Legacy → `duplicado` ("lead já agendou pela página") e anotação no negócio
   que existe, sem 2º negócio. **`deal_stage_id` vai na raiz do corpo do PUT**: dentro de `deal` o RD
-  responde 200 e não move. Os `campo_*` da regra (nomes `cf_` da página para data, status, link, ID e
-  Closer da R1) ficam nulos até a 1ª conversão real; até lá o negócio nasce sem data (só a ligação +
-  alerta). SQL: `docs/sql/2026-12-07-distribuicao-agenda-direta.sql`; código em
+  responde 200 e não move. Os `campo_*` da regra (regra v2, id 72, 08/12) apontam para os campos de
+  texto que o Gabriel criou no RD Marketing: `cf_data_e_hora_da_r1`, `cf_status_da_r1`,
+  `cf_link_da_r1`, `cf_id_do_agendamento`, `cf_closer_responsavel` (+ `cf_fonte_macro`). Conversão sem
+  data = negócio sem data (só a ligação + alerta). A combinação de campos da conexão RD Marketing → RD
+  CRM (tela do RD) também liga Data e hora, Link e ID, mas só vale para negócio criado por automação
+  do RD Marketing, não para o da distribuição; Status e Closer não combinam lá (texto × seleção). SQL: `docs/sql/2026-12-07-distribuicao-agenda-direta.sql`; código em
   `supabase/functions/distribuir-lead/agendaDireta.ts` e `agendamento.ts`.
 
 ### Histórico da configuração das cadências (desde 27/10/2026)
@@ -1086,6 +1090,18 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-08 — Agendamento direto: campos da R1 ligados
+
+Gabriel criou no RD Marketing 5 campos de texto (Data e hora da R1, Status da R1, Link da R1, ID do
+agendamento, Closer responsável) e no RD CRM 3 de texto (Data e hora da R1 `6b180649…8f48`, Link da R1
+`6b1806c5…0f49`, ID do agendamento `6b1806c3…9034`). A regra da página ganhou a v2 (id 72) com os nomes
+`cf_` (só o agendamento mudou, conferido) e a `distribuir-lead` passou a gravar os 3 de texto no PUT da
+R1 (Data e hora em "dd/mm/aaaa hh:mm", Brasília; no "só anota", data, hora, status, link e ID do
+agendamento novo). Na tela de combinação de campos do RD (conexão com o RD Marketing), Junior pediu e
+foram ligados Data e hora, Link e ID (82 combinações); Status e Closer não combinam (texto no
+Marketing, seleção no CRM), e não precisam: quem grava é a distribuição. Falta o 1º agendamento real
+(teste do Gabriel) para conferir o fluxo da página.
 
 ### 2026-12-07 (3) — Retroativo da "Origem do Agendamento" no RD
 

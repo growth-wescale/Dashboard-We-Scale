@@ -50,14 +50,15 @@ describe('aplicarAgendamento', () => {
     expect(rd.chamadas.find(c => c.caminho === 'activities')!.corpo.activity.text).toContain('Agendou a R1 pela página da VSL para 10/12 às 14:00 com Thaina Freitas')
   })
 
-  it('anotar: não muda a etapa nem a Origem; só Data/Status da R1, anotação e 1 ligação', async () => {
+  it('anotar: não muda a etapa nem a Origem; só os dados da R1 nova (data, hora, status, ID), anotação e 1 ligação', async () => {
     const rd = rdFalso()
     const r = await aplicarAgendamento(TOKEN, deal({ acao: 'anotar' }), 'd1', 'u-dono', {}, { fetchImpl: rd.f, agora })
     expect(r.etapaErro).toBeNull()
     expect(rd.chamadas.map(c => `${c.metodo} ${c.caminho}`)).toEqual(['PUT deals/d1', 'POST activities', 'POST tasks'])
     expect(rd.chamadas[0].corpo.deal_stage_id).toBeUndefined()
     const put = rd.chamadas[0].corpo.deal
-    expect(put.deal_custom_fields.map((c: any) => c.custom_field_id).sort()).toEqual([CF.dataR1, CF.statusR1].sort())
+    expect(put.deal_custom_fields.map((c: any) => c.custom_field_id).sort()).toEqual([CF.dataR1, CF.statusR1, CF.dataHoraR1, CF.idAgendamento].sort())
+    expect(put.deal_custom_fields.map((c: any) => c.custom_field_id)).not.toContain(CF.origemAgendamento)
     expect(rd.chamadas[2].corpo.task.subject).toMatch(/agendou de novo pela página/i)
     expect(rd.chamadas[1].corpo.activity.text).toMatch(/agendou de novo pela página/i)
   })

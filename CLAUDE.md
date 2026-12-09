@@ -1091,6 +1091,19 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 9. Histórico de mudanças
 
+### 2026-12-09 — Pop-ups de deal: coluna "Etapa atual" ao lado do Funil
+
+Pedido do Junior. O pop-up de deals do funil (`StageDealsPanel`: clique numa etapa da
+Visão Macro e da Performance, cards e metas da Performance) mostrava o funil em que o
+negócio está hoje e ganhou a etapa em que ele está hoje, com o nome do RD. `nome_funil`
+vem do `deal_snapshot` em todo ciclo, mas `etapa_funil` só é a etapa atual na linha do
+ciclo em vigor: em ciclo antigo (negócio perdido e retomado) é a etapa daquele ciclo (102
+de 162 linhas de ciclo antigo diferem do RD em 09/12). Por isso a coluna lê a linha
+`eh_ciclo_atual` do mesmo negócio na base ao vivo (`mapaEtapaAtual`/`etapaAtualDoDeal` em
+`src/lib/etapaAtual.ts`, testado; hook `useEtapaAtualPorDeal`), sem consulta nova nem
+mudança de banco. Os outros pop-ups (Receita/Fechamentos, Repetidos, Reuniões, Perda,
+extrato da Corrida) não mostram funil e ficaram como estavam.
+
 ### 2026-12-08 — Agendamento direto: campos da R1 ligados
 
 Gabriel criou no RD Marketing 5 campos de texto (Data e hora da R1, Status da R1, Link da R1, ID do

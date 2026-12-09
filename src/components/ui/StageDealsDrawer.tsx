@@ -15,6 +15,8 @@ import { LinkPontosCorrida } from '@/components/corrida/PontosDoNegocio'
 import { useGravacoesDeal } from '@/hooks/useGravacoesDeal'
 import { COL_GRAVACOES } from '@/lib/gravacoesDeal'
 import { CelulaGravacoes } from './GravacoesDeal'
+import { useEtapaAtualPorDeal } from '@/hooks/useEtapaAtual'
+import { etapaAtualDoDeal } from '@/lib/etapaAtual'
 
 /** Filtro com o nome em cima, igual à FilterBar — o botão do MultiSelect
  *  sozinho mostra só o resumo ("Todas"), que não diz qual campo é. */
@@ -50,6 +52,8 @@ export function StageDealsPanel({ deals, stage, accent, f, leadtimeCols = false,
   // não precisam mudar a cada re-render enquanto o drawer está na tela.
   const [agora] = useState(() => Date.now())
   const { porDeal: gravacoes, pronto: gravacoesProntas } = useGravacoesDeal()
+  // Etapa em que o negócio está hoje no RD (a linha pode ser de um ciclo antigo).
+  const etapaAtual = useEtapaAtualPorDeal()
 
   const hasFilters = Object.values(filters).some(v => v.length > 0)
 
@@ -67,8 +71,8 @@ export function StageDealsPanel({ deals, stage, accent, f, leadtimeCols = false,
   // entrada na etapa; nos modos Aging/Atual é hoje, ao lado do tempo parado só
   // nesta etapa.
   const headers = leadtimeCols
-    ? ['Negociação', COL_GRAVACOES, 'Funil', 'Marca', 'Status', 'SDR', 'Closer', 'Fonte', 'Unidades', 'Taxa de Franquia', ...COLS_DATAS_DEAL, 'Parado na etapa', ...COLS_LEADTIME]
-    : ['Negociação', COL_GRAVACOES, 'Funil', 'Marca', 'Status', 'SDR', 'Closer', 'Fonte', 'Unidades', 'Taxa de Franquia', ...COLS_DATAS_DEAL, ...COLS_LEADTIME, 'Data na etapa']
+    ? ['Negociação', COL_GRAVACOES, 'Funil', 'Etapa atual', 'Marca', 'Status', 'SDR', 'Closer', 'Fonte', 'Unidades', 'Taxa de Franquia', ...COLS_DATAS_DEAL, 'Parado na etapa', ...COLS_LEADTIME]
+    : ['Negociação', COL_GRAVACOES, 'Funil', 'Etapa atual', 'Marca', 'Status', 'SDR', 'Closer', 'Fonte', 'Unidades', 'Taxa de Franquia', ...COLS_DATAS_DEAL, ...COLS_LEADTIME, 'Data na etapa']
   const alignRight = new Set<string>(['Unidades', 'Taxa de Franquia', ...COLS_LEADTIME, 'Parado na etapa'])
 
   // Sem corte por "Outros" (decisão do Junior, 22/09) — toda marca real do
@@ -213,6 +217,7 @@ export function StageDealsPanel({ deals, stage, accent, f, leadtimeCols = false,
                 </td>
                 <CelulaGravacoes gravacoes={gravacoes.get(r.id_lead)} pronto={gravacoesProntas} accent={accent} />
                 <td style={{ padding: '10px 16px', color: 'var(--ws-text-secondary)', whiteSpace: 'nowrap' }}>{cell(r.nome_funil)}</td>
+                <td style={{ padding: '10px 16px', color: 'var(--ws-text-secondary)', whiteSpace: 'nowrap' }}>{cell(etapaAtualDoDeal(r, etapaAtual))}</td>
                 <td style={{ padding: '10px 16px', whiteSpace: 'nowrap' }}>{cell(marcaLabel(r.marca))}</td>
                 <td style={{ padding: '10px 16px', whiteSpace: 'nowrap' }}><StatusBadge status={r.status_atual} /></td>
                 <td style={{ padding: '10px 16px', color: 'var(--ws-text-secondary)', whiteSpace: 'nowrap' }}>{cell(r.nome_sdr)}</td>
@@ -240,10 +245,10 @@ export function StageDealsPanel({ deals, stage, accent, f, leadtimeCols = false,
             ))}
           </tbody>
           {ordered.length > 0 && (
-            <LinhaTotal deals={totais.deals} colSpanRotulo={8} celulas={[
+            <LinhaTotal deals={totais.deals} colSpanRotulo={9} celulas={[
               { valor: nf(totais.unidades), direita: true },
               { valor: money(totais.taxa), direita: true },
-              ...headers.slice(10).map(() => ({ valor: null })),
+              ...headers.slice(11).map(() => ({ valor: null })),
             ]} />
           )}
         </table>

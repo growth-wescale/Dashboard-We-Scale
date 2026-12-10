@@ -1091,6 +1091,17 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 9. Histórico de mudanças
 
+### 2026-12-10 (2) — Paulo Gervásio: perda de 02/12 inativada, vale só a de 10/12
+
+Pedido do Junior: a Xay perdeu o negócio por engano em 02/12 ("Praça sem
+viabilidade") e o reabriu no mesmo dia. Deve contar só a perda de 10/12
+("Pediu exclusão (LGPD)"). Inativados com `inativar_eventos` (nada apagado) os
+3 eventos da ida e volta: 165777 (perda de 02/12), 165930 (eco da retomada em
+Tentando Contato) e 165931 (`deal_retomado`). O negócio volta a ter 1 ciclo só:
+MQL em 01/12, perdido em 10/12 por LGPD. Conferido em `vw_funil_vendas` e em
+`dash_vendas` (ciclo 2 virou lápide). Desfaz com
+`reativar_eventos(array[165777,165930,165931], '<quem>')`.
+
 ### 2026-12-10 — Safra: perda de negócio reaberto volta a contar
 
 Pedido do Junior, a partir do Paulo Gervásio de Azevedo (Inpot,

@@ -1091,6 +1091,28 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 9. Histórico de mudanças
 
+### 2026-12-10 — Safra: perda de negócio reaberto volta a contar
+
+Pedido do Junior, a partir do Paulo Gervásio de Azevedo (Inpot,
+`6b0f19cad7426f001dfd3b4a`): perdido em 02/12 ("Praça sem viabilidade"),
+reaberto pela Xay no mesmo dia e perdido de novo em 10/12 ("Pediu exclusão
+(LGPD)"). Como a 2ª perda foi em outro dia, é ciclo 2 (regra mantida). Com
+"Deals criados no período" desligado apareciam as duas perdas; ligado, só a 1ª.
+
+**Causa:** na safra, a perda entra pelo `data_novo_mql` da linha, e o ciclo
+reaberto que não passa de novo por Novo MQL não tem MQL próprio, então nunca
+entrava em período nenhum.
+
+**Fix** (`rowsInLoss`, `metrics.ts`): na safra, ciclo 2+ sem MQL herda o MQL
+mais antigo do mesmo negócio entre as linhas do recorte, a mesma regra do
+`mqlEfetivo` dos cards de leadtime. Ciclo com MQL próprio usa o dele; ciclo 1
+sem MQL continua fora. Vale na Análise de Perda e nos cards de tempo de ciclo
+(Visão Macro e Performance). Com a data da etapa (botão desligado) nada muda.
+Venda e etapas na safra seguem pelo MQL da própria linha (fora do pedido).
+
+Efeito (Inbound, perdas na safra): set/26 1.334 → 1.352, out/26 1.278 → 1.296,
+nov/26 868 → 875, dez/26 (até 10/12) 50 → 51. O Paulo conta 2 perdas em dezembro.
+
 ### 2026-12-09 — Pop-ups de deal: coluna "Etapa atual" ao lado do Funil
 
 Pedido do Junior. O pop-up de deals do funil (`StageDealsPanel`: clique numa etapa da

@@ -303,21 +303,35 @@ export function isLoss(row: Pick<FunnelRow, 'status_atual'>): boolean {
   return row.status_atual === 'Perdido'
 }
 
-function lossInWindow(r: FunnelRow, win: PeriodWindow, modes: ViewModes): boolean {
-  if (modes.funnelView === 'cohort') {
-    // Safra: MQL no período E a negociação foi perdida (em qualquer data).
-    return isInWindow(r[COHORT_ROOT_FIELD], win) && !!r.data_perdido
-  }
-  return isInWindow(r.data_perdido, win)
-}
-
-/** Deals perdidos na janela — mesmo toggle stageDate/cohort de countSales. */
+/**
+ * Deals perdidos na janela — mesmo toggle stageDate/cohort de countSales.
+ *
+ * Safra (cohort): MQL no período E perdido em qualquer data. Ciclo reaberto
+ * (ciclo 2+) que não passou de novo por Novo MQL não tem MQL próprio: herda o
+ * MQL mais antigo do mesmo negócio entre as linhas recebidas (mesma regra do
+ * `mqlEfetivo` dos cards de leadtime). Sem isso, a perda depois da reabertura
+ * sumia da safra e só a perda antiga aparecia.
+ */
 export function rowsInLoss(
   rows: FunnelRow[],
   win: PeriodWindow,
   modes: ViewModes,
 ): FunnelRow[] {
-  return rows.filter(r => isLoss(r) && lossInWindow(r, win, modes))
+  if (modes.funnelView !== 'cohort') {
+    return rows.filter(r => isLoss(r) && isInWindow(r.data_perdido, win))
+  }
+  const primeiroMql = new Map<string, string>()
+  for (const r of rows) {
+    const mql = r[COHORT_ROOT_FIELD]
+    if (!mql) continue
+    const atual = primeiroMql.get(r.id_lead)
+    if (!atual || mql < atual) primeiroMql.set(r.id_lead, mql)
+  }
+  return rows.filter(r => {
+    if (!isLoss(r) || !r.data_perdido) return false
+    const mql = r[COHORT_ROOT_FIELD] ?? (r.ciclo > 1 ? primeiroMql.get(r.id_lead) : undefined) ?? null
+    return isInWindow(mql, win)
+  })
 }
 
 /* ── Contagem por etapa (tabela flat) ────────────────────────────────────── */

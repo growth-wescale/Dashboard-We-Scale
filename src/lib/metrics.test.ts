@@ -17,6 +17,7 @@ import {
   groupRepeatedDeals,
   isInWindow,
   isLoss,
+  rowsInLoss,
   isSale,
   mqlWord,
   noEscopoDoCiclo,
@@ -298,6 +299,35 @@ describe('funnelView', () => {
   it('cohort exige venda concretizada, não só safra', () => {
     const semVenda = row({ data_novo_mql: '2026-08-02T10:00:00+00:00', status_atual: 'Em andamento' })
     expect(countStage([semVenda], 'Fechamento', AGOSTO, modes({ funnelView: 'cohort' }))).toBe(0)
+  })
+})
+
+describe('rowsInLoss', () => {
+  // Perdido no ciclo 1, reaberto sem passar por Novo MQL e perdido de novo.
+  const c1 = row({ id_lead: 'D', ciclo: 1, status_atual: 'Perdido', data_novo_mql: '2026-08-02T10:00:00+00:00', data_perdido: '2026-08-03T10:00:00+00:00', motivo_perda: 'Praça' })
+  const c2 = row({ id_lead: 'D', ciclo: 2, status_atual: 'Perdido', data_novo_mql: null, data_perdido: '2026-08-10T10:00:00+00:00', motivo_perda: 'LGPD' })
+
+  it('data da etapa: as duas perdas no período', () => {
+    expect(rowsInLoss([c1, c2], AGOSTO, modes({ funnelView: 'stageDate' })).map(r => r.ciclo)).toEqual([1, 2])
+  })
+
+  it('safra: o ciclo reaberto sem MQL herda o MQL do negócio e as duas perdas contam', () => {
+    expect(rowsInLoss([c1, c2], AGOSTO, modes({ funnelView: 'cohort' })).map(r => r.ciclo)).toEqual([1, 2])
+  })
+
+  it('safra: MQL herdado fora do período deixa a perda do ciclo reaberto de fora', () => {
+    const julho = { ...c1, data_novo_mql: '2026-07-10T10:00:00+00:00' }
+    expect(rowsInLoss([julho, c2], AGOSTO, modes({ funnelView: 'cohort' }))).toEqual([])
+  })
+
+  it('safra: ciclo 1 sem MQL continua fora (não herda de ninguém)', () => {
+    const semMql = { ...c1, data_novo_mql: null }
+    expect(rowsInLoss([semMql], AGOSTO, modes({ funnelView: 'cohort' }))).toEqual([])
+  })
+
+  it('safra: ciclo reaberto com MQL próprio usa o dele', () => {
+    const proprio = { ...c2, data_novo_mql: '2026-09-01T10:00:00+00:00' }
+    expect(rowsInLoss([c1, proprio], AGOSTO, modes({ funnelView: 'cohort' })).map(r => r.ciclo)).toEqual([1])
   })
 })
 

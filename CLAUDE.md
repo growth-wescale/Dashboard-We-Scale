@@ -489,6 +489,13 @@ eleito):
 Deal que nasceu e ficou só com Closer (indicação, franqueado, evento), com
 "SDR Responsável" vazio no RD, continua **sem SDR** — é o dado real.
 
+**Correção manual por ciclo vence tudo** (desde 11/12/2026). `atribuicao_manual_ciclo`
+(`id_deal`, `ciclo`, `sdr_override`/`closer_override`, `motivo`) vence `atribuicao_manual` e
+toda a cadeia de eleição em `vw_deal_ciclo` (`sdr_fonte`/`closer_fonte` = `manual_ciclo`). Use
+esta quando o negócio tem ou pode ganhar outro ciclo (resgate): `atribuicao_manual` não tem
+ciclo e troca o nome em todos. Nome igual ao de `nome_cargo_foto`. O `dash_sincronizar` vê a
+gravação na rodada seguinte (~1 min).
+
 **Perdido, reaberto e perdido de novo no mesmo dia não abre ciclo novo.**
 Em `vw_deal_eventos_ciclo` (CTE `perdas`), com o deal perdido, uma perda só
 fecha ciclo se `_closed_at` cair em **dia posterior** (Brasília) ao da perda.
@@ -950,6 +957,11 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 8. Pendências conhecidas
 
+- [ ] **SDR dono por poucos minutos antes de passar pro Closer some do dash** (11/12/2026). O
+  espelho lê o RD de 5 a 15 min e posse menor que isso não vira `troca_responsavel`: o
+  `handoff` credita o dono anterior ou o SDR fica vazio. Em dez/26, 3 de 66 agendamentos (todos
+  da Cassiana), corrigidos em `atribuicao_manual_ciclo`. Solução de fundo: gravar o dono de cada
+  webhook do RD (a sequência real está em `bronze.rdcrm_webhook_journal` do oralunic_dw)
 - [ ] **Origem do Agendamento obrigatória (retroativo feito em 07/12/2026).** Junior: deixar o campo
   visível e obrigatório nas etapas da spec (seção 4.1: Reunião Agendada SQL e No Show do SDR e da
   Prospecção Ativa, Reunião Agendada SQL do Scale Partner e todas as etapas do Closer), avisar o time
@@ -1090,6 +1102,40 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-11 (3) — 4 agendamentos da Cassiana creditados a ela; correção manual por ciclo
+
+Pedido do Junior: a Cassiana resgatou Carlos Japiassu e Mariana Lima | Salvador/BA em 10/12 e o
+dash creditava os dois à Xayane. Dois motivos, provados pelos webhooks do RD guardados no
+oralunic_dw (`bronze.rdcrm_webhook_journal`), pelas tarefas e pelas anotações no RD:
+
+- **Posse de minutos.** Carlos (`6b0795e1adde44001d3d92ce`): a Cassiana assumiu da Xayane às
+  11:53:23, agendou às 11:56 e a automação passou pra Jéssica às 11:57:21. O espelho lê de 5 a
+  15 min e só viu Xayane → Jéssica; o `handoff` deu Xayane. Conferindo os 66 agendamentos de
+  dezembro com o dono no RD na hora de agendar, mais 2 dela: Donizete - Santo André SP
+  (`6b130881d1f7e6001efc0e0c`, 04/12) e Gilberto Suguino - São Vicente SP
+  (`6b19adb0ae1d0f001dac0388`, 09/12), criados por ela e levados ao Closer em 3 a 6 min. A posse
+  virou Jéssica "desde sempre" e o SDR ficava vazio.
+- **Legado em ciclo novo.** Mariana (`6a40272af9635c00018cdac6`, ciclo 2): no RD o dono ficou
+  Rômulo do começo ao fim (a troca que a Cassiana diz ter feito não foi gravada; o "Closer
+  responsável" também é Rômulo). A Xayane vinha do `atribuicao_legado` de 06/08 (ciclo de
+  julho), que `vw_deal_eventos_ciclo` aplica a todo evento de SDR do negócio, até ao de 10/12.
+
+**Banco** (`docs/sql/2026-12-11-override-sdr-por-ciclo.sql`): tabela nova
+`atribuicao_manual_ciclo` (RLS ligado, sem policy) e `vw_deal_ciclo` com ela na frente de
+`atribuicao_manual` (regra na seção 4). `atribuicao_manual` não servia: vale para todos os
+ciclos e teria passado o SQL, o Diagnóstico e o SAL de julho da Mariana pra Cassiana. Com a
+tabela vazia, `vw_deal_ciclo` deu o mesmo md5 linha a linha (13.520 ciclos). Depois dos 4
+registros, em `vw_funil_vendas` (11.233 linhas) só esses 4 ciclos mudaram, e só o SDR; o ciclo
+de julho da Mariana segue Xayane. Backup em `_backup_viewdefs`
+(`vw_deal_ciclo_pre_override_ciclo_20261211`). O DW do TI não copia a tabela nova.
+
+Efeito em dez/26: Cassiana +4 SQL e +2 Diagnóstico (Donizete e Gilberto), Xayane −2 SQL. Se o
+Carlos der No Show, a automação devolve pra Cassiana (`sdr_historico_no_show` lê o `nome_sdr`
+do ciclo atual).
+
+**Ficou com a operação:** a Mariana segue no nome do Rômulo no RD (dono e "Closer
+responsável"). A Cassiana foi avisada para trocar pro Closer da reunião.
 
 ### 2026-12-10 (2) — Paulo Gervásio: perda de 02/12 inativada, vale só a de 10/12
 

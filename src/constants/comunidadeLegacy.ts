@@ -59,8 +59,18 @@ export const COMUNIDADE_LEGACY_NOVEMBRO: ComunidadeLegacy = {
   total: 162,
 }
 
+// Posição informada em 14/12 para a S&OP semanal, sem estimar adesões diárias.
+const COMUNIDADE_LEGACY_DEZEMBRO: ComunidadeLegacy = {
+  ate: '14/12',
+  total: 266,
+  origens: [],
+  quadrantes: [],
+  sampleN: 0,
+}
+
 export function comunidadeLegacyDoMes(monthKey: string): ComunidadeLegacy {
-  if (monthKey >= '2026-11') return COMUNIDADE_LEGACY_NOVEMBRO
+  if (monthKey >= '2026-12') return COMUNIDADE_LEGACY_DEZEMBRO
+  if (monthKey === '2026-11') return COMUNIDADE_LEGACY_NOVEMBRO
   if (monthKey === '2026-10') return COMUNIDADE_LEGACY_OUTUBRO
   return COMUNIDADE_LEGACY_ATUAL
 }

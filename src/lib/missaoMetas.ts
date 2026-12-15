@@ -126,13 +126,10 @@ export function realizadoMissao(rows: VendaMissaoRow[], inicio: string, fim: str
   return { receita: centavos / 100, unidades, negocios, semValor }
 }
 
-/** Recorte exclusivo dos placares anual e trimestral: metas das marcas.
- * Mantém os nomes históricos de Legacy/Partner fora dos dois realizados. */
+/** Nos dois placares Legacy participa, inclusive como Odonto Scale.
+ * Scale Partner e seu nome histórico We Scale continuam fora. */
 export function realizadoPlacaresMissao(rows: VendaMissaoRow[], inicio: string, fim: string) {
-  return realizadoMissao(rows.filter(row => {
-    const marca = normalizeMarcaRaw(row.marca)
-    return marca !== 'Odonto Scale' && marca !== 'We Scale'
-  }), inicio, fim)
+  return realizadoMissao(rows.filter(row => normalizeMarcaRaw(row.marca) !== 'We Scale'), inicio, fim)
 }
 
 /** Mesma agregação Closer do quadro de Vendas para o mês vigente. */

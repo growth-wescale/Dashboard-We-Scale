@@ -12,7 +12,15 @@ Outubro/novembro preservados; mês sem verba aprovada continua sem projeção.
 Investimento realizado, metas do funil inverso e consultas não são alterados.
 Os rateios 40/40/20 descritos no histórico abaixo foram superados para dezembro.
 
-## Recorte dos placares — 01/12/2026
+## Receita de Legacy — 15/12/2026
+
+Os placares anual e de outubro a dezembro voltam a incluir as vendas ganhas
+de Odonto Legacy, inclusive as registradas como Odonto Scale, em todo o
+período selecionado. Scale Partner (We Scale) continua fora. Receita, saldo,
+atingimento e negócios ganhos seguem o mesmo recorte. As metas fixas e a
+tabela mensal das sete marcas permanecem inalteradas.
+
+## Histórico de 01/12/2026 — exclusão de Legacy superada em 15/12
 
 Os placares anual e outubro–dezembro são metas das marcas. Excluem Odonto Legacy
 (Odonto Scale) e Scale Partner (We Scale) do realizado, dos negócios ganhos e

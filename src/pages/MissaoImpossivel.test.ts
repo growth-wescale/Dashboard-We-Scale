@@ -24,7 +24,7 @@ describe('Missão: apresentação e isolamento', () => {
     expect(html).toContain('4.932.000,00')
     expect(html).toContain('2.068.360,00')
   })
-  it('os dois placares recalculam receita, saldo, atingimento e ganhos sem Legacy/Partner', () => {
+  it('os dois placares recalculam receita, saldo, atingimento e ganhos com Legacy e sem Partner', () => {
     const venda = { id_lead: 'marca', ciclo: 1, marca: 'Inpot', status_atual: 'Ganho', valor_contrato: 1000, quantidade_unidades: 1, data_venda: '2026-10-02' }
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, vendas: [venda,
       { ...venda, id_lead: 'legacy', marca: 'Odonto Legacy', valor_contrato: 22000 },
@@ -33,15 +33,15 @@ describe('Missão: apresentação e isolamento', () => {
     const anual = html.match(/<section[^>]*aria-label="Meta anual · 2026"[\s\S]*?<\/section>/)![0]
     const trimestre = html.match(/<section[^>]*aria-label="Missão · outubro a dezembro"[\s\S]*?<\/section>/)![0]
     for (const placar of [anual, trimestre]) {
-      expect(placar).toContain('1.000,00')
-      expect(placar).toContain('1 negócios ganhos')
-      expect(placar).toContain('Marcas · todas as origens')
+      expect(placar).toContain('23.000,00')
+      expect(placar).toContain('2 negócios ganhos')
+      expect(placar).toContain('Marcas e Odonto Legacy · todas as origens')
       expect(placar).not.toContain('24.997,00')
     }
-    expect(anual).toContain('4.931.000,00')
-    expect(anual).toContain('0,02% atingidos')
-    expect(trimestre).toContain('2.067.360,00')
-    expect(trimestre).toContain('0,05% atingidos')
+    expect(anual).toContain('4.909.000,00')
+    expect(anual).toContain('0,47% atingidos')
+    expect(trimestre).toContain('2.045.360,00')
+    expect(trimestre).toContain('1,11% atingidos')
   })
   it('marca pacing mensal e anual, e CP-MQL usa referência de eficiência', () => {
     const lead: NonNullable<DadosMissao['leads']>[number] = { id: 'a', dia: '2026-10-01', marca: 'Inpot', email: 'teste', telefone: null, dados_extras: { lead_type: 'MQL' }, nome: null, uf: null, cidade: null, utm_source: null, utm_medium: null, utm_campaign: null, formulario: null, row_hash: null, criado_em: '2026-10-01T12:00:00Z' }

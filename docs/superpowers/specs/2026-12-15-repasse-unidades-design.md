@@ -33,8 +33,10 @@ Usuários & Acessos, sub-aba por sub-aba. **A permissão vale também no banco**
 - O Segmento da empresa **não é mais usado** (decisão do Junior) e o dashboard ignora.
 - **Funil Repasse** (`6a8ef358b82ba00020654de4`): 218 negócios de **compradores
   interessados**, quase todos de 2 unidades (Petrolina 119, São Bernardo do Campo 95).
-  Etapas: Novos Leads → Contato Efetivo → Conexão → Reunião Agendada → Negociação →
-  Contrato de Franquia. Os negócios já estão em `deal_snapshot` (espelho de sempre), mas
+  Etapas (11, de `GET /deal_pipelines/:id`): Novos Leads → Tentando Contato → Contato
+  Efetivo → Conexão → Reunião Agendada → Reunião Realizada → Negociação → Contrato de
+  Compra e Venda → MOU → Contrato Social → Contrato de Franquia. Hoje há negócios em 6
+  delas. Os negócios já estão em `deal_snapshot` (espelho de sempre), mas
   sem o vínculo com a empresa. A listagem `GET /deals?deal_pipeline_id=…` do RD traz
   `organization` em todos eles (conferido).
 - Campos de empresa (`GET /custom_fields?for=organization`): Status, Tipologia
@@ -131,7 +133,7 @@ ou ficou sem empresa: `removido_em` preenchido.
 
 ### Etapas do funil em `rd_funis_etapas`
 
-Cadastrar as 6 etapas do funil Repasse (nome e ordem lidos de `GET /deal_pipelines`).
+Cadastrar as 11 etapas do funil Repasse (nome e ordem lidos de `GET /deal_pipelines`).
 Serve de ordem para o funil da tela e fecha parte da pendência "etapas do Repasse sem
 nome" (seção 8 do CLAUDE.md). Não entra em `etapa_canonica` nem na allowlist: o funil
 segue fora das abas de Vendas.
@@ -229,7 +231,7 @@ Qualquer falha na checagem = 403. Lê as views com `service_role`.
 ### Sub-aba Negociações
 
 - KPIs: Abertos · Novos no mês · Ganhos · Perdidos (respeitam os filtros).
-- Funil pelas 6 etapas (só abertos), na ordem de `rd_funis_etapas`; etapa desconhecida
+- Funil pelas 11 etapas (só abertos), na ordem de `rd_funis_etapas`; etapa desconhecida
   vai no fim com o nome cru.
 - Tabela unidade × etapa; clique no número abre pop-up com os negócios.
 - Filtros: Unidade (aceita `?unidade=<id>` na URL), Etapa, Situação, Responsável,

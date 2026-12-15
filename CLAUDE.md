@@ -614,7 +614,7 @@ card, inclusive com "Deals criados no período" (venda pela safra do MQL, igual
 no período. O nome continua na tabela de negócios dos pop-ups. Regra em
 `src/lib/equipe.ts` + `classificador` de `performanceRows.ts`. Pessoa nova tem
 que entrar no cadastro, senão cai em "Ex-integrantes". A Campanha de Metas não
-usa essa regra: lá o piloto é quem tem meta no mês.
+usa essa regra: lá o piloto é quem tem meta no mês. Exceção: quem tem meta só na marca `Geral` (caso da Paula, dez/26) compete e aparece com a meta dele, mas a meta não entra na soma do time (`soCompete`, `useMetasClosers.ts`).
 
 **Reunião ≠ Diagnóstico desde a LIVE (nov/2026).** O Diagnóstico segue contando
 pessoas; as reuniões (sessões) contam cada R1 individual como 1 e cada LIVE como 1
@@ -1146,7 +1146,7 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 9. Histórico de mudanças
 
-### 2026-12-15 (2) — Paula Marinheiro compete na Campanha de Metas sem mexer nas metas (V3 de dezembro)
+### 2026-12-15 (4) — Paula Marinheiro compete na Campanha de Metas sem mexer nas metas (V3 de dezembro)
 
 Pedido do Junior, depois de falar com a Paula: as metas **não mudam** (Inpot segue 2 vendas, SDRs iguais); a
 Paula só entra na Campanha de Metas e no Modo TV para competir com o time, com meta de 2 vendas.

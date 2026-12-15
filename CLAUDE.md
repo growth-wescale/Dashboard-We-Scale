@@ -356,6 +356,14 @@ Aba **Repasse** (mesmo nível de Vendas), sub-abas **Unidades** e **Negociaçõe
 - **Leitura:** `ler-repasse-unidades` confere o login do Marketing, `tem_permissao`
   (`aba.repasse-unidades` / `aba.repasse-unidades-negociacoes`) e **recusa quem é limitado a marcas**.
   As views e tabelas não aceitam anon/authenticated.
+- **Histórico** (desde 15/12/2026, `docs/sql/2026-12-15-repasse-historico.sql`): o negócio tem o
+  mesmo event sourcing de Vendas em `deal_eventos` (etapa, perda, ganho, retomada, responsável,
+  funil, marca). A **empresa** não tem histórico na API do RD: cada leitura é comparada com a
+  anterior e toda diferença de campo vira linha em `repasse_unidade_mudanca` (precisão de 15 min,
+  sem saber quem mudou; nada antes de 15/12). Troca de empresa de um negócio vai para
+  `repasse_unidade_negocio_mudanca`.
+- **`vw_funil_etapas_v2` deixa o funil Repasse de fora** (filtro por `id_funil`). Os nomes das etapas
+  dele batem com `etapa_canonica` ("Novos Leads" = Novo MQL) e entrariam na base de eventos de Vendas.
 
 ### Abas de Vendas ao vivo (desde 03/11/2026)
 
@@ -1133,6 +1141,21 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-15 (2) — Repasse com histórico de tudo; funil Repasse fora da base de eventos de Vendas
+
+Pedido do Junior: o mesmo nível de detalhe de Vendas para negócios e empresas. Negócios já tinham
+(estão em `deal_eventos` como qualquer negócio do RD); faltava o nome de etapa em 245 eventos
+antigos do funil Repasse (preenchido pelo id, como no Scale Partner em 21/09). Empresas: tabela
+`repasse_unidade_mudanca`, com toda mudança de campo vista pela sincronização, e
+`repasse_unidade_negocio_mudanca` para o vínculo negócio → empresa.
+
+**Efeito colateral achado e corrigido no mesmo dia:** com o nome preenchido (e para todo evento
+novo desde o cadastro das etapas no PR #388), os eventos do funil Repasse ganharam `etapa_canonica`
+e entraram em `vw_funil_etapas_v2` (+236 linhas, 215 como Novo MQL). Nenhuma tela de Vendas mudava
+(todas cruzam com `vw_funil_vendas`, e nenhum negócio de Vendas tem evento no funil Repasse), mas o
+S&OP e as fontes por marca leem a view direto. A view passou a excluir o funil Repasse: 32.775
+linhas, igual a antes; `vw_funil_vendas` com o mesmo md5 (11.307 linhas).
 
 ### 2026-12-15 — Aba Repasse: unidades em repasse e os interessados nelas
 

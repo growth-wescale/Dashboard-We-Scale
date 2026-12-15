@@ -147,3 +147,21 @@ describe('Distribuição de Leads no catálogo', () => {
     expect(ACOES.some(a => a.chave === 'acao.distribuicao-editar')).toBe(true)
   })
 })
+
+describe('aba Repasse (unidades)', () => {
+  const base2: EstadoAcesso = { registrado: true, ativo: true, papel: 'X', acessoTotal: false, marcas: null, permissoes: [] }
+  it('cada sub-aba tem a sua chave', () => {
+    expect(permissaoDaRota('/repasse/unidades')).toBe('aba.repasse-unidades')
+    expect(permissaoDaRota('/repasse/negociacoes')).toBe('aba.repasse-unidades-negociacoes')
+  })
+  it('ninguém ganha sozinho; acesso total vê', () => {
+    expect(pode({ ...base2, permissoes: ['aba.visao-macro'] }, 'aba.repasse-unidades')).toBe(false)
+    expect(pode({ ...base2, acessoTotal: true }, 'aba.repasse-unidades-negociacoes')).toBe(true)
+  })
+  it('pessoa limitada a marcas não entra', () => {
+    expect(pode({ ...base2, marcas: ['oral-unic'], permissoes: ['aba.repasse-unidades'] }, 'aba.repasse-unidades')).toBe(false)
+  })
+  it('fica na área Repasse, separada de Vendas', () => {
+    expect(ABAS.filter(a => a.area === 'Repasse').map(a => a.chave)).toEqual(['aba.repasse-unidades', 'aba.repasse-unidades-negociacoes'])
+  })
+})

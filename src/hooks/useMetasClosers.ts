@@ -33,9 +33,12 @@ export interface CloserMeta {
   realizado: number
   realizadoQtd: number
   pctAtingimento: number   // realizado/meta em %; 0 se meta for 0
+  /** Só compete: a meta dele está na marca "Geral" e não entra na meta do time nem da marca. */
+  foraDaMetaDoTime: boolean
 }
 
 interface RawMetaRow {
+  marca?: string | null
   nome_colaborador: string | null
   funcao: string | null
   meta_financeira: number | null
@@ -53,10 +56,24 @@ function normalizeNome(s: string): string {
   return s.trim().toLowerCase()
 }
 
+/** Marca usada para quem entra na competição sem somar na meta do time (mesma exclusão das telas de Performance). */
+export const MARCA_SO_COMPETICAO = 'Geral'
+
+/** Closer cujas metas do mês estão todas na marca "Geral": compete na campanha, mas a meta não soma no time. */
+export function soCompete(rows: ReadonlyArray<{ nome_colaborador: string | null; funcao: string | null; marca?: string | null }>, nome: string): boolean {
+  const dele = rows.filter(r => r.funcao === 'Closer' && r.nome_colaborador && normalizeNome(r.nome_colaborador) === normalizeNome(nome))
+  return dele.length > 0 && dele.every(r => r.marca === MARCA_SO_COMPETICAO)
+}
+
+/** Meta que entra na soma do time: quem só compete fica de fora. */
+export function metaDoTime(c: { foraDaMetaDoTime: boolean }, valor: number): number {
+  return c.foraDaMetaDoTime ? 0 : valor
+}
+
 async function fetchMetasCloser(mesRef: string): Promise<{ rows: RawMetaRow[]; error: string | null }> {
   const { data, error } = await supabaseVendas
     .from('DB_Metas_Performance')
-    .select('nome_colaborador, funcao, meta_financeira, meta_qtd_vendas')
+    .select('marca, nome_colaborador, funcao, meta_financeira, meta_qtd_vendas')
     .eq('mes_referencia', mesRef)
     .eq('funcao', 'Closer')
   if (error) return { rows: [], error: error.message }
@@ -129,6 +146,7 @@ function aggregate(
       realizado: real.fin,
       realizadoQtd: real.qtd,
       pctAtingimento: meta.fin > 0 ? (real.fin / meta.fin) * 100 : 0,
+      foraDaMetaDoTime: soCompete(metasRows, nome),
     }
   })
 }

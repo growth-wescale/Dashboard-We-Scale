@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMetasClosers, type CloserMeta } from '@/hooks/useMetasClosers'
+import { useMetasClosers, metaDoTime, type CloserMeta } from '@/hooks/useMetasClosers'
 import { useMetasSDRs } from '@/hooks/useMetasSDRs'
 import { useSemanasCampanha } from '@/hooks/useSemanasCampanha'
 import { useCorridaPerformance } from '@/hooks/useCorridaPerformance'
@@ -141,8 +141,8 @@ export function CampanhaMetasTv() {
 
   const time = useMemo(() => closers.reduce(
     (acc, c) => ({
-      metaFin: acc.metaFin + c.metaFinanceira,
-      metaQtd: acc.metaQtd + c.metaQtdVendas,
+      metaFin: acc.metaFin + metaDoTime(c, c.metaFinanceira),
+      metaQtd: acc.metaQtd + metaDoTime(c, c.metaQtdVendas),
       realFin: acc.realFin + c.realizado,
       realQtd: acc.realQtd + c.realizadoQtd,
     }),

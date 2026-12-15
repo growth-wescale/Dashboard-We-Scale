@@ -1146,6 +1146,32 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 
 ## 9. Histórico de mudanças
 
+### 2026-12-15 (2) — Paula Marinheiro compete na Campanha de Metas sem mexer nas metas (V3 de dezembro)
+
+Pedido do Junior, depois de falar com a Paula: as metas **não mudam** (Inpot segue 2 vendas, SDRs iguais); a
+Paula só entra na Campanha de Metas e no Modo TV para competir com o time, com meta de 2 vendas.
+Tentativa anterior (V2, id 29: Inpot 2 → 4 vendas, Xayane 18 → 35 SQL) foi **descartada** logo em seguida; fica
+guardada, inativa. Publicada e ativada a **V3** (`meta_versao` id 30, "Meta de dezembro + Paula na competição"):
+tudo igual à V1 (id 28; conferido linha a linha, e 66/66 itens da distribuição semanal) mais **uma linha extra em
+`linhas_espelho` / `DB_Metas_Performance`**: Paula Marinheiro, Closer, marca **`Geral`**, 2 vendas, R$ 149.800,
+4 Oportunidades. A marca `Geral` já é ignorada pelas telas de Performance, Visão Macro, Metas por Marca e
+conversões (`MARCAS_EXCLUIR`), e a linha não está em `meta_marca`/`meta_pessoa`, então a distribuição de leads
+e a Configuração das Metas não a enxergam. **Código** (`useMetasClosers.ts`, `CampanhaMetas.tsx`,
+`CampanhaMetasTv.tsx`): closer cujas metas do mês estão todas na marca `Geral` ganha `foraDaMetaDoTime`
+(`soCompete`); ele aparece no ranking, nos cards e na TV com a meta dele, mas a **meta do time (R$ / un) não o
+soma** (`metaDoTime`). O realizado dele soma normalmente (são vendas reais). **Atenção:** a linha da Paula só
+existe na V3; ao publicar uma versão nova pela Configuração das Metas ela some (o editor não conhece a marca
+`Geral`) e tem que ser recolocada. Para tirar a Paula da competição: reativar a V1 (`ativar_meta_versao(28, ...)`).
+
+### 2026-12-15 — Paula Marinheiro volta a Closer no cadastro
+
+Pedido do Junior: a Paula segue gerente, mas está tocando negociações e precisa aparecer no dashboard e
+na competição. `nome_cargo_foto` id 19: `Gestor` → `Closer` (rollback da mudança de 04/11), ainda ativa.
+`mv_deal_ciclo_enriquecido` refeita e `dash_sincronizar(true)` rodado. Ela tem 20 ciclos como Closer
+(7 abertos, 1 venda em dez/26). Volta às opções de Closer da Configuração das Metas e à reunião sem tipo
+do bloco do MeetRox. A competição lista quem tem linha em `DB_Metas_Performance` no mês: a meta dela entrou na V3
+(ver entrada seguinte).
+
 ### 2026-12-15 (3) — Aba Repasse mostra o histórico da unidade e a linha do tempo do negócio
 
 Pedido do Junior. Nome da unidade (sub-aba Unidades) abre a gaveta "Histórico" com tudo que mudou na

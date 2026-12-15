@@ -357,7 +357,12 @@ $$;
 revoke all on function public.invocar_espelho_repasse_rd() from public, anon, authenticated;
 
 -- ─── 6. Agendamento (aplicado depois do deploy da Edge Function) ──────────────
--- select cron.schedule('espelho_repasse_rd', '7,22,37,52 * * * *', 'select public.invocar_espelho_repasse_rd()');
+select cron.schedule('espelho_repasse_rd', '7,22,37,52 * * * *', 'select public.invocar_espelho_repasse_rd()');
+
+-- Conferência (15/12/2026, 1ª carga): 45 empresas "Repasse…" = RD (36 OU, 5 LISO,
+-- 4 INPOT); 34 unidades OU reais na view; 218 vínculos = total do funil no RD;
+-- Petrolina 116 abertos de 119, São Bernardo do Campo 94 de 95; 0 negócio sem empresa.
+-- select job, status, checkpoint from sync_execucao where job = 'espelho_repasse_rd' order by iniciado_em desc limit 5;
 
 -- ─── 7. Testes (rodar em transação desfeita) ──────────────────────────────────
 -- begin;

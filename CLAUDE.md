@@ -41,7 +41,7 @@ A rota `/gastos-whatsapp` usa o gateway exclusivo de leitura em produção, com 
 
 ### Marketing · Acompanhamento Meta
 
-Os placares anual e trimestral incluem Odonto Legacy e Odonto Scale. Scale Partner e We Scale permanecem excluídos. A tabela mensal segue com sete marcas.
+Os placares anual e trimestral incluem Odonto Legacy e Odonto Scale. Scale Partner e We Scale permanecem excluídos. A tabela mensal segue com sete marcas. Os placares não exibem o aviso de contrato sem valor.
 
 A leitura de leads do mês em `missaoConsulta.ts` pagina de 500 em 500 até confirmar o término, com teto de 50.000 registros, contagem total quando disponível e rejeição de IDs repetidos ou resposta incompleta. O volume inclui contatos e captações; não equivale à quantidade de MQLs. Critérios dos indicadores, filtros, fontes e timeout permanecem inalterados.
 
@@ -7650,3 +7650,7 @@ Total de novembro corrigido de 243 para 162 membros conforme confirmação de Ga
 ### 15/12/2026 — Legacy nos placares de Meta 2027
 
 A autorização de Gabriel substitui a exclusão de Legacy de 01/12. O recorte usa negócios ganhos pela data de venda em Brasília e soma uma vez por negócio e ciclo. Metas fixas, consultas e demais indicadores preservados. Testes de cálculo, renderização e virada do trimestre aprovados. Prévia local dos dois placares conferida com dados agregados e Chrome em duas larguras.
+
+### 15/12/2026 — Aviso de contrato na Meta 2027
+
+Removido o aviso de contrato sem valor nos placares anual e trimestral. A mudança é visual. A contagem de ganhos e os cálculos de receita, saldo e atingimento continuam usando os mesmos critérios.

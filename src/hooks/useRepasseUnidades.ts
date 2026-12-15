@@ -85,3 +85,40 @@ export function useRepasseUnidades(): Resultado<UnidadeRepasse> {
 export function useRepasseNegocios(): Resultado<NegocioRepasse> {
   return useRepasse<NegocioRepasse>('negocios')
 }
+
+/**
+ * Histórico de UMA unidade ou negócio, buscado quando a gaveta abre. Sem cache
+ * (é pequeno e precisa estar fresco). O token vem da sessão deste render, e a
+ * resposta de um id anterior (troca rápida de linha, logout) é descartada.
+ */
+export function useRepasseHistorico<T>(acao: 'historico_unidade' | 'historico_negocio', id: string | null) {
+  const { session } = useAuth()
+  const token = session?.access_token ?? null
+  const [estado, setEstado] = useState<{ chave: string | null; linhas: T[]; erro: string | null; semAcesso: boolean }>(
+    { chave: null, linhas: [], erro: null, semAcesso: false },
+  )
+  const chave = id && token ? `${acao}:${id}:${session?.user?.id ?? ''}` : null
+
+  useEffect(() => {
+    if (!chave || !id || !token) return
+    let valido = true
+    carregarRepasse(acao, token, fetch, id)
+      .then(r => { if (valido) setEstado({ chave, linhas: r.linhas as T[], erro: null, semAcesso: false }) })
+      .catch(e => {
+        if (!valido) return
+        setEstado({
+          chave, linhas: [], semAcesso: e instanceof ErroSemAcesso,
+          erro: e instanceof ErroSemAcesso ? null : (e instanceof Error ? e.message : String(e)),
+        })
+      })
+    return () => { valido = false }
+  }, [acao, chave, id, token])
+
+  const meu = estado.chave === chave && chave !== null
+  return {
+    linhas: meu ? estado.linhas : [],
+    loading: !!chave && !meu,
+    erro: meu ? estado.erro : null,
+    semAcesso: meu && estado.semAcesso,
+  }
+}

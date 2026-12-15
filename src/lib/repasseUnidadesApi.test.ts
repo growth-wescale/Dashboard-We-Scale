@@ -23,4 +23,10 @@ describe('carregarRepasse', () => {
     expect(JSON.parse(String(visto?.body))).toEqual({ acao: 'negocios' })
     expect((visto?.headers as Record<string, string>).Authorization).toBe('Bearer meu-token')
   })
+  it('histórico manda o id junto', async () => {
+    let visto: RequestInit | undefined
+    const f = (async (_u: string, init?: RequestInit) => { visto = init; return new Response('{"linhas":[]}', { status: 200 }) }) as unknown as typeof fetch
+    await carregarRepasse('historico_unidade', 'tok', f, '6a8f029907cc4d0001bbb63e')
+    expect(JSON.parse(String(visto?.body))).toEqual({ acao: 'historico_unidade', id: '6a8f029907cc4d0001bbb63e' })
+  })
 })

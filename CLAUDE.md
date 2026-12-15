@@ -362,6 +362,10 @@ Aba **Repasse** (mesmo nível de Vendas), sub-abas **Unidades** e **Negociaçõe
   anterior e toda diferença de campo vira linha em `repasse_unidade_mudanca` (precisão de 15 min,
   sem saber quem mudou; nada antes de 15/12). Troca de empresa de um negócio vai para
   `repasse_unidade_negocio_mudanca`.
+- **Na tela:** clicar no nome da unidade abre o histórico dela; clicar no nome do negócio abre a
+  linha do tempo dele (`vw_repasse_historico_unidade` / `vw_repasse_historico_negocio`, só service_role,
+  ações `historico_unidade` / `historico_negocio` de `ler-repasse-unidades`). É uma linha do tempo
+  própria da aba: a Linha do Tempo de Vendas depende de `vw_funil_vendas`, onde o funil Repasse não entra.
 - **`vw_funil_etapas_v2` deixa o funil Repasse de fora** (filtro por `id_funil`). Os nomes das etapas
   dele batem com `etapa_canonica` ("Novos Leads" = Novo MQL) e entrariam na base de eventos de Vendas.
 
@@ -1141,6 +1145,16 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-15 (3) — Aba Repasse mostra o histórico da unidade e a linha do tempo do negócio
+
+Pedido do Junior. Nome da unidade (sub-aba Unidades) abre a gaveta "Histórico" com tudo que mudou na
+empresa desde 15/12; nome do negócio (sub-aba Negociações e pop-up da matriz) abre a "Linha do tempo"
+com os eventos de `deal_eventos` (etapas, perdas com motivo e anotação, retomadas, trocas de
+responsável, funil e unidade). Duas views novas (`docs/sql/2026-12-15-repasse-historico-tela.sql`),
+lidas pela mesma Edge Function, com a mesma checagem de login e permissão. Verificado com dado real:
+o negócio de Porto Belo mostra as duas perdas (26/10 e 10/12), a retomada e as trocas entre Paula e
+Sandra; a primeira gravação real do histórico foram 3 empresas de teste criadas no RD às 15h52.
 
 ### 2026-12-15 (2) — Repasse com histórico de tudo; funil Repasse fora da base de eventos de Vendas
 

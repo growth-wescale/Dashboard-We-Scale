@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { labelStyle } from '@/components/ui/MultiSelect'
 import { fmtInt } from './repasseFormato'
 import { SCard } from '@/components/ui/v2'
@@ -62,6 +63,28 @@ export function CampoFiltro({ label, children }: { label: string; children: Reac
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <span style={labelStyle}>{label}</span>
       {children}
+    </div>
+  )
+}
+
+/** Gaveta lateral (pop-up) da aba Repasse. Clique fora ou no X fecha. */
+export function Gaveta({ titulo, sub, largura = 1100, onFechar, children }: {
+  titulo: string; sub?: ReactNode; largura?: number; onFechar: () => void; children: ReactNode
+}) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={titulo} onClick={onFechar}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'flex', justifyContent: 'flex-end' }}>
+      <div onClick={e => e.stopPropagation()}
+        style={{ width: `min(${largura}px, 100vw)`, height: '100%', background: 'var(--ws-surface)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--ws-border)' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--ws-text-primary)' }}>{titulo}</div>
+            {sub ? <div style={{ fontSize: 12, color: 'var(--ws-text-secondary)', marginTop: 2 }}>{sub}</div> : null}
+          </div>
+          <button type="button" onClick={onFechar} aria-label="Fechar" style={{ background: 'none', border: 0, cursor: 'pointer', color: 'var(--ws-text-secondary)' }}><X size={20} /></button>
+        </div>
+        <div style={{ flex: 1, overflow: 'auto' }}>{children}</div>
+      </div>
     </div>
   )
 }

@@ -38,3 +38,13 @@ export function corOrdinal(indice: number, total: number): string {
   return `color-mix(in srgb, var(--brand-accent) ${pct}%, var(--ws-surface))`
 }
 
+
+const dataHora = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+})
+/** "16/12/2026 10:15" em Brasília. */
+export function fmtDataHora(v: string | null | undefined): string {
+  if (!v) return '—'
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? '—' : dataHora.format(d).replace(',', '')
+}

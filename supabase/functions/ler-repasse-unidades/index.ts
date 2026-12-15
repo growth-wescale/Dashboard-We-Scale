@@ -6,7 +6,7 @@
 // permissão da sub-aba pedida (tem_permissao), e só então lê com service_role.
 // Mesmo molde de gravar-meta. verify_jwt desligado: o token é do Marketing.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { lerAcao, PERMISSAO_DA_ACAO, semLimiteDeMarca } from './acao.ts'
+import { lerPedido, PERMISSAO_DA_ACAO, semLimiteDeMarca } from './acao.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,9 +17,12 @@ function respond(body: unknown, status: number) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 }
 
-const ORDEM = {
-  unidades: { view: 'vw_repasse_unidades', colunas: ['unidade', 'id_empresa'] },
-  negocios: { view: 'vw_repasse_negocios', colunas: ['criado_em', 'id_deal'] },
+// Listas: a view inteira. Histórico: só as linhas do id pedido, da mais nova para a mais antiga.
+const LEITURA = {
+  unidades: { view: 'vw_repasse_unidades', filtro: null, ordem: [['unidade', true], ['id_empresa', true]] },
+  negocios: { view: 'vw_repasse_negocios', filtro: null, ordem: [['criado_em', false], ['id_deal', true]] },
+  historico_unidade: { view: 'vw_repasse_historico_unidade', filtro: 'id_empresa', ordem: [['em', false], ['id', false]] },
+  historico_negocio: { view: 'vw_repasse_historico_negocio', filtro: 'id_deal', ordem: [['em', false], ['id', false]] },
 } as const
 
 async function podeVer(admin: ReturnType<typeof createClient>, token: string, chave: string): Promise<'ok' | 'sessao' | 'permissao'> {
@@ -56,17 +59,19 @@ Deno.serve(async (req) => {
   const token = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim()
   if (!token) return respond({ error: 'sem sessão' }, 401)
 
-  const acao = lerAcao(await req.json().catch(() => null))
-  if (!acao) return respond({ error: 'ação inválida' }, 400)
+  const pedido = lerPedido(await req.json().catch(() => null))
+  if (!pedido) return respond({ error: 'ação inválida' }, 400)
+  const { acao, id } = pedido
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   const acesso = await podeVer(admin, token, PERMISSAO_DA_ACAO[acao])
   if (acesso === 'sessao') return respond({ error: 'sessão inválida' }, 401)
   if (acesso === 'permissao') return respond({ error: 'Seu acesso não libera esta tela.' }, 403)
 
-  const { view, colunas } = ORDEM[acao]
+  const { view, filtro, ordem } = LEITURA[acao]
   let q = admin.from(view).select('*')
-  for (const c of colunas) q = q.order(c, { ascending: c !== 'criado_em', nullsFirst: false })
+  if (filtro && id) q = q.eq(filtro, id)
+  for (const [c, asc] of ordem) q = q.order(c, { ascending: asc, nullsFirst: false })
   const [{ data, error }, ult] = await Promise.all([
     q.limit(5000),
     admin.from('sync_execucao').select('iniciado_em')

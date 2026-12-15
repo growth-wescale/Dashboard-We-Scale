@@ -11,7 +11,7 @@ import { whatsappAtivo } from './previaWhatsapp'
 
 export const PERM_GASTOS_WHATSAPP = 'aba.gastos-whatsapp'
 
-export type AreaAba = 'Marketing' | 'Vendas'
+export type AreaAba = 'Marketing' | 'Vendas' | 'Repasse'
 
 export interface DefAba {
   chave: string
@@ -43,6 +43,8 @@ export const ABAS: readonly DefAba[] = [
   { chave: 'aba.metas',            label: 'Configuração das Metas', rota: '/metas',              area: 'Vendas' },
   { chave: 'aba.distribuicao',     label: 'Distribuição de Leads',  rota: '/distribuicao-leads', area: 'Vendas' },
   { chave: 'aba.bloqueio-leads',   label: 'Bloqueio de Leads',      rota: '/bloqueio-leads',     area: 'Vendas' },
+  { chave: 'aba.repasse-unidades',              label: 'Unidades em repasse',    rota: '/repasse/unidades',    area: 'Repasse' },
+  { chave: 'aba.repasse-unidades-negociacoes',  label: 'Negociações de repasse', rota: '/repasse/negociacoes', area: 'Repasse' },
 ]
 
 export const PERM_GERENCIAR_USUARIOS = 'acao.usuarios-gerenciar'

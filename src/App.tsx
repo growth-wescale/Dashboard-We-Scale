@@ -75,6 +75,8 @@ function PageLoader() {
 const Acessos = lazyWithRetry(() => import('@/pages/Acessos').then(m => ({ default: m.Acessos })))
 const Relatorios = lazyWithRetry(() => import('@/pages/Relatorios').then(m => ({ default: m.Relatorios })))
 const DistribuicaoLeads = lazyWithRetry(() => import('@/pages/DistribuicaoLeads').then(m => ({ default: m.DistribuicaoLeads })))
+const RepasseUnidades = lazyWithRetry(() => import('@/pages/RepasseUnidades').then(m => ({ default: m.RepasseUnidades })))
+const RepasseNegociacoes = lazyWithRetry(() => import('@/pages/RepasseNegociacoes').then(m => ({ default: m.RepasseNegociacoes })))
 const BloqueioLeads = lazyWithRetry(() => import('@/pages/BloqueioLeads').then(m => ({ default: m.BloqueioLeads })))
 
 function RoutedContent() {
@@ -105,6 +107,9 @@ function RoutedContent() {
           <Route path="/analise-perda"      element={<AnalisePerda />} />
           <Route path="/linha-do-tempo"         element={<LinhaDoTempo />} />
           <Route path="/linha-do-tempo/:idDeal" element={<LinhaDoTempoDeal />} />
+          <Route path="/repasse"             element={<Navigate to="/repasse/unidades" replace />} />
+          <Route path="/repasse/unidades"    element={<RepasseUnidades />} />
+          <Route path="/repasse/negociacoes" element={<RepasseNegociacoes />} />
           <Route path="/esteira-oral-unic" element={<Navigate to="/marca" replace />} />
           <Route path="/cadencias"         element={<Navigate to="/" replace />} />
           <Route path="/analise-termos"    element={<Navigate to="/marca" replace />} />

@@ -650,6 +650,7 @@ function EditorPapel({ papel, pessoas, onFechar, onSalvo }: {
   const grupos: { titulo: string; itens: { chave: string; label: string; descricao?: string }[] }[] = [
     { titulo: 'Telas de Marketing', itens: ABAS.filter(a => a.area === 'Marketing').map(a => ({ ...a, descricao: TELAS_COM_FILTRO_DE_MARCA.has(a.chave) ? undefined : SEM_MARCA })) },
     { titulo: 'Telas de Vendas', itens: ABAS.filter(a => a.area === 'Vendas').map(a => ({ ...a, descricao: TELAS_COM_FILTRO_DE_MARCA.has(a.chave) ? undefined : SEM_MARCA })) },
+    { titulo: 'Telas de Repasse', itens: ABAS.filter(a => a.area === 'Repasse').map(a => ({ ...a, descricao: SEM_MARCA })) },
     { titulo: 'Ações', itens: [...ACOES] },
   ]
 

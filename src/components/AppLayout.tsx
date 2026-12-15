@@ -1,7 +1,7 @@
 import { nutricaoAtiva, nutricaoPrevia } from '@/lib/nutricao'
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Activity, Trophy, PresentationIcon, Bell, LogOut, PanelLeftClose, PanelLeftOpen, RefreshCw, TrendingUp, Swords, Play, Menu, Users } from 'lucide-react'
+import { LayoutDashboard, Activity, Trophy, PresentationIcon, Bell, LogOut, PanelLeftClose, PanelLeftOpen, RefreshCw, TrendingUp, Swords, Play, Menu, Users, Handshake } from 'lucide-react'
 import { Sidebar, type SidebarItem } from '@/components/ui/Sidebar'
 import { AiChat } from '@/components/AiChat'
 import { supabase } from '@/lib/supabase'
@@ -62,6 +62,13 @@ const VENDAS_SUB = [
   { key: 'bloqueio-leads',      label: 'Bloqueio de Leads' },
 ]
 
+// Repasse de unidades (venda/transferência de franquia) — não confundir com o
+// repasse da taxa de franquia, que vive em Configuração das Metas.
+const REPASSE_SUB = [
+  { key: 'repasse/unidades',    label: 'Unidades' },
+  { key: 'repasse/negociacoes', label: 'Negociações' },
+]
+
 const NAV_ITEMS = [
   {
     key: 'geral',
@@ -90,6 +97,12 @@ const NAV_ITEMS = [
     icon: <TrendingUp size={16} />,
     subItems: VENDAS_SUB,
   },
+  {
+    key: 'repasse',
+    label: 'Repasse',
+    icon: <Handshake size={16} />,
+    subItems: REPASSE_SUB,
+  },
 ]
 
 // Rota de cada item do menu — a permissão exigida sai de permissaoDaRota() (lib/permissoes).
@@ -107,8 +120,13 @@ function getActiveKey(pathname: string): string {
   if (pathname.startsWith('/marca')) return 'saude'
   if (pathname.startsWith('/okrs') || pathname.startsWith('/copa-b2b')) return 'okrs'
   if (pathname.startsWith('/sop-marketing')) return 'sop'
+  if (pathname.startsWith('/repasse')) return 'repasse'
   if (pathname.startsWith('/funil-vendas') || pathname.startsWith('/performance-vendas') || pathname.startsWith('/analise-perda') || pathname.startsWith('/linha-do-tempo') || pathname.startsWith('/analise-objecoes') || pathname.startsWith('/gp-setembro') || pathname.startsWith('/metas') || pathname.startsWith('/distribuicao-leads') || pathname.startsWith('/bloqueio-leads') || pathname.startsWith('/relatorios')) return 'vendas'
   return 'geral'
+}
+
+function getRepasseActiveSub(pathname: string): string {
+  return pathname.startsWith('/repasse/negociacoes') ? 'repasse/negociacoes' : 'repasse/unidades'
 }
 
 function getVendasActiveSub(pathname: string): string {
@@ -181,6 +199,11 @@ export function AppLayout({ children }: AppLayoutProps) {
         if (subs.length > 0) itens.push({ ...item, subItems: subs })
         continue
       }
+      if (item.key === 'repasse') {
+        const subs = REPASSE_SUB.filter(s => podeRota(pode, `/${s.key}`))
+        if (subs.length > 0) itens.push({ ...item, subItems: subs })
+        continue
+      }
       if (!podeRota(pode, ROTA_MENU[item.key])) continue
       if (item.key === 'saude' && marcasPermitidas) {
         itens.push({ ...item, subItems: BRANDS_SUB.filter(b => marcasPermitidas.includes(b.key)) })
@@ -213,6 +236,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const activeKey = getActiveKey(location.pathname)
   const isSaude = activeKey === 'saude'
   const isVendas = activeKey === 'vendas'
+  const isRepasse = activeKey === 'repasse'
   const octAtivo = gpAtivo && activeKey !== 'sop'
   const [overviewHidden, setOverviewHidden] = useState(true)
   const isOverview = location.pathname === '/'
@@ -233,6 +257,10 @@ export function AppLayout({ children }: AppLayoutProps) {
       const primeira = VENDAS_SUB.find(s => podeRota(pode, `/${s.key}`))
       if (primeira) handleSubNav(primeira.key)
     }
+    else if (key === 'repasse') {
+      const primeira = REPASSE_SUB.find(s => podeRota(pode, `/${s.key}`))
+      if (primeira) handleSubNav(primeira.key)
+    }
     else if (key === 'acessos') navigate(ROTA_ACESSOS)
   }
 
@@ -248,6 +276,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     else if (key === 'distribuicao-leads') navigate('/distribuicao-leads')
     else if (key === 'bloqueio-leads') navigate('/bloqueio-leads')
     else if (key === 'relatorios') navigate('/relatorios')
+    else if (key.startsWith('repasse/')) navigate(`/${key}`)
     else {
       setActiveBrand(key)
       navigate('/marca')
@@ -302,7 +331,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           items={navItems}
           active={activeKey}
           onSelect={handleNav}
-          activeSub={isSaude ? activeBrand : isVendas ? getVendasActiveSub(location.pathname) : null}
+          activeSub={isSaude ? activeBrand : isVendas ? getVendasActiveSub(location.pathname) : isRepasse ? getRepasseActiveSub(location.pathname) : null}
           onSelectSub={handleSubNav}
           footer={footer}
           open={menuAberto}

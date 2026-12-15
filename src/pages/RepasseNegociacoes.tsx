@@ -7,6 +7,7 @@ import { BarrasHorizontais, CampoFiltro, EstadoTela } from '@/components/repasse
 import { corOrdinal, fmtHora, fmtInt, inputStyle, tdStyle, thStyle } from '@/components/repasse/repasseFormato'
 import { NegociosDrawer, TabelaNegocios } from '@/components/repasse/TabelaNegocios'
 import { useRepasseNegocios } from '@/hooks/useRepasseUnidades'
+import { LinhaDoTempoNegocioDrawer } from '@/components/repasse/Historico'
 import {
   chaveUnidade, filtrarNegocios, funilNegocios, kpisNegocios, matrizUnidadeEtapa,
   type FiltroNegocios, type NegocioRepasse,
@@ -24,6 +25,7 @@ export function RepasseNegociacoes() {
   const [criadoDe, setCriadoDe] = useState('')
   const [criadoAte, setCriadoAte] = useState('')
   const [drawer, setDrawer] = useState<{ titulo: string; negocios: NegocioRepasse[] } | null>(null)
+  const [linhaDoTempo, setLinhaDoTempo] = useState<NegocioRepasse | null>(null)
   const hoje = useMemo(() => new Date(), [])
 
   // O filtro de unidade vindo do link (sub-aba Unidades) vale uma vez; depois some da URL.
@@ -138,12 +140,16 @@ export function RepasseNegociacoes() {
         </div>
 
         <SCard pad={0}>
-          <div style={{ padding: '16px 20px 8px' }}><CardTitle title={`Negócios (${fmtInt(visiveis.length)})`} /></div>
-          <TabelaNegocios negocios={visiveis} hoje={hoje} maxHeight={560} />
+          <div style={{ padding: '16px 20px 8px' }}><CardTitle title={`Negócios (${fmtInt(visiveis.length)})`} sub="Clique no nome para ver a linha do tempo do negócio." /></div>
+          <TabelaNegocios negocios={visiveis} hoje={hoje} maxHeight={560} onAbrirNegocio={setLinhaDoTempo} />
         </SCard>
       </EstadoTela>
 
-      {drawer && <NegociosDrawer titulo={drawer.titulo} negocios={drawer.negocios} hoje={hoje} onFechar={() => setDrawer(null)} />}
+      {drawer && <NegociosDrawer titulo={drawer.titulo} negocios={drawer.negocios} hoje={hoje} onFechar={() => setDrawer(null)} onAbrirNegocio={setLinhaDoTempo} />}
+      {linhaDoTempo && (
+        <LinhaDoTempoNegocioDrawer idDeal={linhaDoTempo.id_deal} titulo={linhaDoTempo.nome ?? 'Negócio sem nome'}
+          linkRd={linhaDoTempo.link_rd} onFechar={() => setLinhaDoTempo(null)} />
+      )}
     </div>
   )
 }

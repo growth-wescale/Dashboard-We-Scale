@@ -6,7 +6,8 @@ import { CardTitle, KTile, SCard } from '@/components/ui/v2'
 import { BarrasHorizontais, CampoFiltro, EstadoTela } from '@/components/repasse/repasseUi'
 import { corOrdinal, fmtData, fmtHora, fmtInt, fmtReais, inputStyle, linkStyle, tdStyle, thStyle } from '@/components/repasse/repasseFormato'
 import { useRepasseUnidades } from '@/hooks/useRepasseUnidades'
-import { STATUS_ORDEM, cadastroAConferir, diasDesde, esteiraPorStatus, filtrarUnidades, kpisUnidades } from '@/lib/repasseUnidades'
+import { HistoricoUnidadeDrawer } from '@/components/repasse/Historico'
+import { STATUS_ORDEM, cadastroAConferir, type UnidadeRepasse, diasDesde, esteiraPorStatus, filtrarUnidades, kpisUnidades } from '@/lib/repasseUnidades'
 
 const COR_SEM_STATUS = 'var(--ws-text-tertiary, #9ca3af)'
 
@@ -15,6 +16,7 @@ export function RepasseUnidades() {
   const [status, setStatus] = useState<string[]>([])
   const [uf, setUf] = useState<string[]>([])
   const [busca, setBusca] = useState('')
+  const [historico, setHistorico] = useState<UnidadeRepasse | null>(null)
   const hoje = useMemo(() => new Date(), [])
 
   const kpis = useMemo(() => kpisUnidades(linhas, hoje), [linhas, hoje])
@@ -59,7 +61,7 @@ export function RepasseUnidades() {
         <SCard pad={0}>
           <div style={{ padding: '16px 20px 8px', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: '1 1 200px' }}>
-              <CardTitle title={`Unidades (${fmtInt(visiveis.length)})`} />
+              <CardTitle title={`Unidades (${fmtInt(visiveis.length)})`} sub="Clique no nome para ver o histórico da unidade." />
             </div>
             <CampoFiltro label="Status"><MultiSelect label="Status" options={opcoesStatus} selected={status} onChange={setStatus} /></CampoFiltro>
             <CampoFiltro label="UF"><MultiSelect label="UF" options={opcoesUf} selected={uf} onChange={setUf} /></CampoFiltro>
@@ -82,7 +84,12 @@ export function RepasseUnidades() {
                   const dias = diasDesde(u.status_desde, hoje)
                   return (
                     <tr key={u.id_empresa}>
-                      <td style={{ ...tdStyle, fontWeight: 500 }} title={u.nome}>{u.unidade ?? u.nome}</td>
+                      <td style={{ ...tdStyle, fontWeight: 500 }} title={u.nome}>
+                        <button type="button" onClick={() => setHistorico(u)} title="Ver o histórico da unidade"
+                          style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit', fontWeight: 500, color: 'var(--brand-accent)', textAlign: 'left' }}>
+                          {u.unidade ?? u.nome}
+                        </button>
+                      </td>
                       <td style={tdStyle}>{u.uf ?? '—'}</td>
                       <td style={tdStyle}>{u.status_exibicao}</td>
                       <td style={tdStyle} title={u.entrada_estimada ? 'Data de entrada vazia no RD: usada a data de criação da empresa' : undefined}>
@@ -143,6 +150,10 @@ export function RepasseUnidades() {
             )}
         </SCard>
       </EstadoTela>
+      {historico && (
+        <HistoricoUnidadeDrawer idEmpresa={historico.id_empresa} titulo={historico.unidade ?? historico.nome}
+          linkRd={historico.link_rd} onFechar={() => setHistorico(null)} />
+      )}
     </div>
   )
 }

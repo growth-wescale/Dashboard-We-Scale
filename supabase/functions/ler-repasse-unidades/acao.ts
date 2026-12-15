@@ -1,17 +1,26 @@
 // Parte pura de ler-repasse-unidades (roda no Deno e no vitest).
 
-export type AcaoRepasse = 'unidades' | 'negocios'
+export type AcaoRepasse = 'unidades' | 'negocios' | 'historico_unidade' | 'historico_negocio'
 
-// Chave de permissão (Usuários & Acessos) que libera cada sub-aba da aba Repasse.
+// Chave de permissão (Usuários & Acessos) que libera cada ação: o histórico segue a sub-aba onde aparece.
 export const PERMISSAO_DA_ACAO: Record<AcaoRepasse, string> = {
   unidades: 'aba.repasse-unidades',
   negocios: 'aba.repasse-unidades-negociacoes',
+  historico_unidade: 'aba.repasse-unidades',
+  historico_negocio: 'aba.repasse-unidades-negociacoes',
 }
 
-export function lerAcao(body: unknown): AcaoRepasse | null {
+const PRECISA_ID: ReadonlySet<AcaoRepasse> = new Set(['historico_unidade', 'historico_negocio'])
+const ID_RD = /^[0-9a-f]{24}$/
+
+/** Ação + id (empresa ou negócio do RD) para as ações de histórico; qualquer outra coisa = null. */
+export function lerPedido(body: unknown): { acao: AcaoRepasse; id: string | null } | null {
   if (!body || typeof body !== 'object') return null
-  const acao = (body as { acao?: unknown }).acao
-  return acao === 'unidades' || acao === 'negocios' ? acao : null
+  const { acao, id } = body as { acao?: unknown; id?: unknown }
+  if (typeof acao !== 'string' || !Object.hasOwn(PERMISSAO_DA_ACAO, acao)) return null
+  const a = acao as AcaoRepasse
+  if (!PRECISA_ID.has(a)) return { acao: a, id: null }
+  return typeof id === 'string' && ID_RD.test(id) ? { acao: a, id } : null
 }
 
 /**

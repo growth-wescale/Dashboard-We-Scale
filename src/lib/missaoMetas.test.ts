@@ -97,7 +97,7 @@ describe('Missão: funil inverso aprovado em 20/10, exclusivo desta página', ()
 })
 
 describe('Missão: realizado', () => {
-  it('placares excluem os dois produtos e aliases sem mudar a agregação original ou outras marcas', () => {
+  it('placares incluem Legacy e Odonto Scale e excluem Scale Partner e We Scale', () => {
     const rows = [venda, venda,
       { ...venda, id_lead: 'setembro', marca: 'Viva', data_venda: '2026-10-01T02:59:59Z' },
       { ...venda, id_lead: 'ajuste', marca: 'Oral Unic', valor_contrato: -10 },
@@ -107,14 +107,22 @@ describe('Missão: realizado', () => {
       ...['Odonto Legacy', 'Odonto Scale', 'Scale Partner', 'We Scale'].map((marca, i) => ({ ...venda, id_lead: `produto-${i}`, marca, valor_contrato: i === 0 ? null : 200 })),
     ]
     const original = structuredClone(rows)
-    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 190.5, unidades: 12, negocios: 4, semValor: 1 })
-    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-01')).toEqual({ receita: 90.25, unidades: 9, negocios: 3, semValor: 1 })
+    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 390.5, unidades: 18, negocios: 6, semValor: 2 })
+    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-01')).toEqual({ receita: 290.25, unidades: 15, negocios: 5, semValor: 2 })
     expect(realizadoMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 790.5, unidades: 24, negocios: 8, semValor: 2 })
     expect(rows).toEqual(original)
   })
+  it('conta Legacy uma vez por ciclo e respeita a virada do trimestre em Brasília', () => {
+    const legacy = { ...venda, marca: 'Odonto Legacy', data_venda: '2026-10-01T02:59:59Z' }
+    const rows = [legacy, { ...legacy, marca: 'Odonto Scale' },
+      { ...legacy, ciclo: 2, data_venda: '2026-10-01T03:00:00Z' }]
+    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-12-15')).toMatchObject({ receita: 200.5, negocios: 2 })
+    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-15')).toMatchObject({ receita: 100.25, negocios: 1 })
+  })
   it('quadro de metas soma sete marcas no mês, preservando ausência de cadastro', () => {
     const dados: DadosMissao = { hoje: '2026-10-07', atualizadoEm: '', etapas: [], midia: [],
-      vendas: [venda, { ...venda, id_lead: 'oral', marca: 'Oral Unic', valor_contrato: 50 },
+      vendas: [venda, { ...venda, id_lead: 'legacy', marca: 'Odonto Legacy' },
+        { ...venda, id_lead: 'oral', marca: 'Oral Unic', valor_contrato: 50 },
         { ...venda, id_lead: 'anterior', marca: 'Inpot', data_venda: '2026-09-30' }],
       metas: [{ ...meta, nome_colaborador: 'Closer Inpot' }, { ...meta, nome_colaborador: 'Closer Oral', marca: 'Oral Unic', meta_financeira: 200, meta_qtd_vendas: 2 },
         { ...meta, marca: 'Viva', meta_financeira: null, meta_qtd_vendas: null }] }

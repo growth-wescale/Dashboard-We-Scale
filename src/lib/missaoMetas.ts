@@ -4,7 +4,9 @@ import { marketingMqlRows } from './leadUtils'
 import type { Lead } from './types'
 import { normalizeMarcaRaw } from '@/constants/brands'
 
-export const MISSAO = { anual: 4_932_000, trimestre: 2_068_360, inicio: '2026-10-01', fim: '2026-12-31' } as const
+// Parcela anual aprovada em 15/12/2026. Revisões mensais da S&OP não alteram o alvo anual.
+const META_ANUAL_LEGACY = 211_364
+export const MISSAO = { anual: 4_932_000 + META_ANUAL_LEGACY, trimestre: 2_068_360, inicio: '2026-10-01', fim: '2026-12-31' } as const
 export const MESES_MISSAO = ['2026-10-01', '2026-11-01', '2026-12-01'] as const
 export function pacingTrimestre(hoje: string) {
   const dia = 86_400_000
@@ -126,10 +128,21 @@ export function realizadoMissao(rows: VendaMissaoRow[], inicio: string, fim: str
   return { receita: centavos / 100, unidades, negocios, semValor }
 }
 
-/** Nos dois placares Legacy participa, inclusive como Odonto Scale.
- * Scale Partner e seu nome histórico We Scale continuam fora. */
+// A ouro confirmou o produto Odonto Club neste negócio registrado como Partner.
+// O contrato continua vindo da venda ganha, com o mesmo dedupe por negócio e ciclo.
+function vendaOdontoClub(row: VendaMissaoRow) {
+  return row.id_lead === '6ab2b244d8374800247906c7' && row.ciclo === 1 && toLocalDate(row.data_venda) === '2026-09-25'
+}
+
 export function realizadoPlacaresMissao(rows: VendaMissaoRow[], inicio: string, fim: string) {
-  return realizadoMissao(rows.filter(row => normalizeMarcaRaw(row.marca) !== 'We Scale'), inicio, fim)
+  const anual = inicio === '2026-01-01'
+  const elegiveis = rows.filter(row => {
+    const marca = normalizeMarcaRaw(row.marca)
+    // O contrato de 13/11 já vem em Odonto Legacy. Não somar novamente nem incluir a marca histórica.
+    if (anual && marca === 'Premium Club') return false
+    return marca !== 'We Scale' || (anual && vendaOdontoClub(row))
+  })
+  return realizadoMissao(elegiveis, inicio, fim)
 }
 
 /** Mesma agregação Closer do quadro de Vendas para o mês vigente. */

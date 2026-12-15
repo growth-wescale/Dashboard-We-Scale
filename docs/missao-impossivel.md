@@ -1,5 +1,25 @@
 # Meta 2027 — acompanhamento isolado de metas
 
+## Meta anual com Legacy e Odonto Club — 15/12/2026
+
+A meta de 2026 passa de R$ 4.932.000 para R$ 5.143.364 com a parcela fixa
+de R$ 211.364 de Legacy (S&OP, agosto a dezembro). O trimestre continua com
+R$ 2.068.360. As revisões mensais da S&OP não recalculam a meta anual.
+
+A venda de Odonto Club em 25/09/2026 (R$ 35.880) foi conferida por ID e
+valor em `ouro.vw_legacy_dashboard_receita` e `vw_funil_vendas`. A origem
+traz Scale Partner como marca. A exceção usa o ID, o ciclo e a data em
+Brasília, sem lançar receita avulsa. O valor vem do contrato ganho e entra
+uma vez, mesmo se a marca passar a Legacy. Demais vendas de Partner ficam
+fora. A tabela mensal das sete marcas e as consultas permanecem iguais.
+
+O contrato ganho de 13/11 de R$ 22.000, produto Premium Club, já vem com
+a marca Odonto Legacy e permanece nessa receita por decisão de Gabriel.
+Não há lançamento adicional nem inclusão de metas ou vendas da marca
+histórica Premium Club no anual. O filtro do trimestre é preservado.
+A consulta do placar não traz o produto. Novos casos de Odonto Club sob
+Partner precisam de conciliação antes de entrar no anual.
+
 ## Revisão de dezembro — 08/12/2026
 
 Título alterado para **Meta 2027**. O nome não redefine os placares: valores,

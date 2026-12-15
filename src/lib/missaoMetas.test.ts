@@ -97,6 +97,28 @@ describe('Missão: funil inverso aprovado em 20/10, exclusivo desta página', ()
 })
 
 describe('Missão: realizado', () => {
+  it('inclui somente o contrato de Odonto Club de setembro, uma vez e apenas no período da venda', () => {
+    const club = { ...venda, id_lead: '6ab2b244d8374800247906c7', marca: 'Scale Partner', data_venda: '2026-09-25T13:26:08.949Z', valor_contrato: 35_880 }
+    const rows = [club, { ...club, marca: 'We Scale' }, { ...club, id_lead: 'outro' }, { ...club, ciclo: 2 }]
+    const anual = (vendas: VendaMissaoRow[]) => realizadoPlacaresMissao(vendas, '2026-01-01', '2026-12-15')
+    expect(anual(rows)).toMatchObject({ receita: 35_880, negocios: 1 })
+    expect(anual([...rows, { ...club, marca: 'Odonto Legacy' }])).toMatchObject({ receita: 35_880, negocios: 1 })
+    expect(anual([{ ...club, status_atual: 'Perdido' }]).negocios).toBe(0)
+    expect(anual([{ ...club, data_venda: '2026-10-01' }]).negocios).toBe(0)
+    expect(anual([]).receita).toBe(0)
+    expect(anual([{ ...club, valor_contrato: 30_000 }]).receita).toBe(30_000)
+    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-09-24').negocios).toBe(0)
+    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-15')).toMatchObject({ receita: 0, negocios: 0 })
+  })
+  it('mantém a venda de 13/11 em Legacy uma vez, sem importar o histórico de Premium Club para o anual', () => {
+    const legacy = { ...venda, marca: 'Odonto Legacy', data_venda: '2026-11-13', valor_contrato: 22_000 }
+    const historico = { ...legacy, id_lead: 'historico', marca: 'Premium Club', data_venda: '2026-03-01' }
+    const rows = [legacy, { ...legacy, marca: 'Odonto Scale' }, historico, { ...legacy, id_lead: 'partner', marca: 'Scale Partner' }]
+    for (const inicio of ['2026-01-01', '2026-10-01']) {
+      expect(realizadoPlacaresMissao(rows, inicio, '2026-11-12').receita).toBe(0)
+      expect(realizadoPlacaresMissao(rows, inicio, '2026-11-13')).toMatchObject({ receita: 22_000, negocios: 1 })
+    }
+  })
   it('placares incluem Legacy e Odonto Scale e excluem Scale Partner e We Scale', () => {
     const rows = [venda, venda,
       { ...venda, id_lead: 'setembro', marca: 'Viva', data_venda: '2026-10-01T02:59:59Z' },

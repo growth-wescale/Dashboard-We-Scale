@@ -151,13 +151,14 @@ function repetidas(us: UnidadeRepasse[]): Set<string> {
   return ids
 }
 
-export type MotivoCadastro = 'Sem status' | 'Sem data de entrada' | 'Sem UF no nome' | 'Repetida'
+export type MotivoCadastro = 'Nome fora do padrão' | 'Sem status' | 'Sem data de entrada' | 'Sem UF no nome' | 'Repetida'
 
 export function cadastroAConferir(us: UnidadeRepasse[]): { id_empresa: string; unidade: string; link_rd: string; motivos: MotivoCadastro[] }[] {
   const rep = repetidas(us)
   return us
     .map(u => {
       const motivos: MotivoCadastro[] = []
+      if (!u.prefixo || !u.marca) motivos.push('Nome fora do padrão')
       if (!u.status) motivos.push('Sem status')
       if (u.entrada_estimada) motivos.push('Sem data de entrada')
       if (!u.uf) motivos.push('Sem UF no nome')

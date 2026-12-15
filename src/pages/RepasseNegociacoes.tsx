@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { PageTop } from '@/components/ui/PageTop'
 import { MultiSelect, ordenarOpcoes } from '@/components/ui/MultiSelect'
 import { CardTitle, KTile, SCard } from '@/components/ui/v2'
-import { BarrasHorizontais, EstadoTela } from '@/components/repasse/repasseUi'
+import { BarrasHorizontais, CampoFiltro, EstadoTela } from '@/components/repasse/repasseUi'
 import { corOrdinal, fmtHora, fmtInt, inputStyle, tdStyle, thStyle } from '@/components/repasse/repasseFormato'
 import { NegociosDrawer, TabelaNegocios } from '@/components/repasse/TabelaNegocios'
 import { useRepasseNegocios } from '@/hooks/useRepasseUnidades'
@@ -64,10 +64,10 @@ export function RepasseNegociacoes() {
       <EstadoTela loading={loading} erro={erro} semAcesso={semAcesso} vazio={linhas.length === 0}>
         <SCard pad={16}>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <MultiSelect label="Unidade" options={opcoesUnidade} selected={unidades} onChange={setUnidades} />
-            <MultiSelect label="Etapa" options={opcoesEtapa} selected={etapas} onChange={setEtapas} />
-            <MultiSelect label="Situação" options={SITUACOES.map(s => ({ value: s, label: s }))} selected={situacoes} onChange={setSituacoes} />
-            <MultiSelect label="Responsável" options={opcoesResp} selected={responsaveis} onChange={setResponsaveis} />
+            <CampoFiltro label="Unidade"><MultiSelect label="Unidade" options={opcoesUnidade} selected={unidades} onChange={setUnidades} /></CampoFiltro>
+            <CampoFiltro label="Etapa"><MultiSelect label="Etapa" options={opcoesEtapa} selected={etapas} onChange={setEtapas} /></CampoFiltro>
+            <CampoFiltro label="Situação"><MultiSelect label="Situação" options={SITUACOES.map(s => ({ value: s, label: s }))} selected={situacoes} onChange={setSituacoes} /></CampoFiltro>
+            <CampoFiltro label="Responsável"><MultiSelect label="Responsável" options={opcoesResp} selected={responsaveis} onChange={setResponsaveis} /></CampoFiltro>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--ws-text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>
               Criado de
               <input type="date" value={criadoDe} max={criadoAte || undefined} onChange={e => setCriadoDe(e.target.value)} style={inputStyle} />

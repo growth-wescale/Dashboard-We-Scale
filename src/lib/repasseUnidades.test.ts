@@ -84,6 +84,10 @@ describe('cadastroAConferir', () => {
     ])
     expect(r.map(x => x.id_empresa).sort()).toEqual(['r1', 'r2'])
   })
+  it('prefixo desconhecido aparece como nome fora do padrão', () => {
+    const r = cadastroAConferir([un({ id_empresa: 'z', prefixo: null, marca: null, status: 'Em Repasse', uf: 'SP' })])
+    expect(r[0].motivos).toEqual(['Nome fora do padrão'])
+  })
   it('unidade com cadastro completo não entra', () => {
     expect(cadastroAConferir([un({ status: 'Em Repasse', uf: 'SP', entrada_estimada: false })])).toEqual([])
   })

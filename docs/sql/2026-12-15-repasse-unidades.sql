@@ -63,7 +63,7 @@ create table if not exists public.repasse_unidade_status_hist (
   id_empresa      text not null,
   status_anterior text,
   status_novo     text,
-  mudou_em        timestamptz,            -- updated_at da empresa no RD quando a mudança foi vista (>= hora real); nulo no ponto de partida
+  mudou_em        timestamptz,            -- maior entre o updated_at do RD e a leitura anterior; nulo no ponto de partida
   detectado_em    timestamptz not null default now()
 );
 create index if not exists repasse_unidade_status_hist_empresa_idx
@@ -154,7 +154,9 @@ begin
   select e.id_empresa,
          case when u.id_empresa is null then null else u.status end,
          e.status,
-         case when u.id_empresa is null then null else e.atualizado_em_rd end,
+         -- o updated_at do RD pode não andar quando só um campo personalizado muda: a mudança
+         -- aconteceu depois da última leitura que viu o Status antigo, nunca antes dela
+         case when u.id_empresa is null then null else greatest(e.atualizado_em_rd, u.sincronizado_em) end,
          v_agora
   from _repasse_e e left join public.repasse_unidade u on u.id_empresa = e.id_empresa
   where u.id_empresa is null or u.status is distinct from e.status;
@@ -233,8 +235,10 @@ create or replace view public.vw_repasse_unidades as
 with base as (
   select u.*, p.marca as marca
   from public.repasse_unidade u
-  join public.repasse_unidade_prefixo p on p.prefixo = u.prefixo and p.ativo
-  where u.removido_em is null and not u.eh_teste
+  left join public.repasse_unidade_prefixo p on p.prefixo = u.prefixo
+  -- fora só o prefixo cadastrado e desligado; nome fora do padrão (prefixo nulo ou
+  -- desconhecido) aparece, para cair em "Cadastro a conferir" em vez de sumir
+  where u.removido_em is null and not u.eh_teste and coalesce(p.ativo, true)
 ),
 ultimo as (
   select distinct on (h.id_empresa) h.id_empresa, h.status_anterior, h.mudou_em, h.detectado_em
@@ -272,7 +276,7 @@ left join ultimo ul on ul.id_empresa = b.id_empresa
 left join neg n on n.id_empresa = b.id_empresa;
 
 comment on view public.vw_repasse_unidades is
-  'Unidades em repasse (prefixo ativo, sem testes, sem removidas). Lida só pela Edge Function ler-repasse-unidades.';
+  'Unidades em repasse (sem prefixo desligado, sem testes, sem removidas; nome fora do padrão aparece). Lida só pela Edge Function ler-repasse-unidades.';
 
 create or replace view public.vw_repasse_negocios as
 with neg as (
@@ -282,7 +286,7 @@ with neg as (
   where s.id_funil = '6a8ef358b82ba00020654de4' and s.deleted_at is null
 ),
 uni as (
-  select u.id_empresa, u.unidade, u.uf, u.eh_teste, p.ativo
+  select u.id_empresa, coalesce(u.unidade, u.nome) as unidade, u.uf, u.eh_teste, p.ativo
   from public.repasse_unidade u
   left join public.repasse_unidade_prefixo p on p.prefixo = u.prefixo
   where u.removido_em is null
@@ -326,8 +330,9 @@ left join public.rd_funis_etapas r on r.stage_id = n.id_etapa
 left join desde d on d.id_deal = n.id_deal and d.id_etapa = n.id_etapa
 left join perda pe on pe.id_deal = n.id_deal
 -- negócio de unidade com prefixo desligado (LL/LISO/INPOT por enquanto) fica fora;
+-- empresa de nome fora do padrão entra com o nome dela;
 -- sem vínculo, ou ligado a empresa que não é "Repasse …", entra como "Sem unidade"
-where u.id_empresa is null or u.eh_teste or coalesce(u.ativo, false);
+where u.id_empresa is null or u.eh_teste or coalesce(u.ativo, true);
 
 comment on view public.vw_repasse_negocios is
   'Negócios do funil Repasse com a unidade do RD. Lida só pela Edge Function ler-repasse-unidades.';

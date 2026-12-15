@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { PageTop } from '@/components/ui/PageTop'
 import { MultiSelect, ordenarOpcoes } from '@/components/ui/MultiSelect'
 import { CardTitle, KTile, SCard } from '@/components/ui/v2'
-import { BarrasHorizontais, EstadoTela } from '@/components/repasse/repasseUi'
+import { BarrasHorizontais, CampoFiltro, EstadoTela } from '@/components/repasse/repasseUi'
 import { corOrdinal, fmtData, fmtHora, fmtInt, fmtReais, inputStyle, linkStyle, tdStyle, thStyle } from '@/components/repasse/repasseFormato'
 import { useRepasseUnidades } from '@/hooks/useRepasseUnidades'
 import { STATUS_ORDEM, cadastroAConferir, diasDesde, esteiraPorStatus, filtrarUnidades, kpisUnidades } from '@/lib/repasseUnidades'
@@ -61,12 +61,12 @@ export function RepasseUnidades() {
             <div style={{ flex: '1 1 200px' }}>
               <CardTitle title={`Unidades (${fmtInt(visiveis.length)})`} />
             </div>
-            <MultiSelect label="Status" options={opcoesStatus} selected={status} onChange={setStatus} />
-            <MultiSelect label="UF" options={opcoesUf} selected={uf} onChange={setUf} />
-            <input
+            <CampoFiltro label="Status"><MultiSelect label="Status" options={opcoesStatus} selected={status} onChange={setStatus} /></CampoFiltro>
+            <CampoFiltro label="UF"><MultiSelect label="UF" options={opcoesUf} selected={uf} onChange={setUf} /></CampoFiltro>
+            <CampoFiltro label="Busca"><input
               type="search" placeholder="Buscar unidade" value={busca} onChange={e => setBusca(e.target.value)}
               aria-label="Buscar unidade" style={{ ...inputStyle, minWidth: 180 }}
-            />
+            /></CampoFiltro>
           </div>
           <div className="rs-scroll-x" style={{ maxHeight: 560, overflowY: 'auto' }}>
             <table style={{ width: '100%', minWidth: 1500, borderCollapse: 'collapse' }}>

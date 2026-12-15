@@ -6,7 +6,7 @@
 // permissão da sub-aba pedida (tem_permissao), e só então lê com service_role.
 // Mesmo molde de gravar-meta. verify_jwt desligado: o token é do Marketing.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { lerAcao, PERMISSAO_DA_ACAO } from './acao.ts'
+import { lerAcao, PERMISSAO_DA_ACAO, semLimiteDeMarca } from './acao.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,7 +38,15 @@ async function podeVer(admin: ReturnType<typeof createClient>, token: string, ch
     headers: { Authorization: `Bearer ${token}`, apikey: marketingAnonKey as string, 'Content-Type': 'application/json' },
     body: JSON.stringify({ chave }),
   })
-  return perm.ok && (await perm.json().catch(() => false)) === true ? 'ok' : 'permissao'
+  if (!perm.ok || (await perm.json().catch(() => false)) !== true) return 'permissao'
+
+  // Pessoa limitada a marcas não vê o repasse, mesmo com a chave marcada no papel.
+  const minhas = await fetch(`${marketingUrl}/rest/v1/rpc/minhas_permissoes`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, apikey: marketingAnonKey as string, 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  return minhas.ok && semLimiteDeMarca(await minhas.json().catch(() => null)) ? 'ok' : 'permissao'
 }
 
 Deno.serve(async (req) => {

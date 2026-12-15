@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { labelStyle } from '@/components/ui/MultiSelect'
 import { fmtInt } from './repasseFormato'
 import { SCard } from '@/components/ui/v2'
 
@@ -52,5 +53,15 @@ export function EstadoTela({ loading, erro, semAcesso, vazio, children }: {
     <SCard>
       <div style={{ fontSize: 14, color: erro ? 'var(--status-critico)' : 'var(--ws-text-secondary)' }}>{msg}</div>
     </SCard>
+  )
+}
+
+/** Nome do filtro em cima do controle (o MultiSelect só mostra "Todas"). */
+export function CampoFiltro({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <span style={labelStyle}>{label}</span>
+      {children}
+    </div>
   )
 }

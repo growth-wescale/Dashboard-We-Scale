@@ -32,6 +32,16 @@ describe('lerNomeEmpresa', () => {
   })
 })
 
+describe('nome fora do padrão (revisão final)', () => {
+  it('sem traço depois do prefixo ainda lê prefixo, unidade e UF', () => {
+    expect(lerNomeEmpresa('Repasse OU Cuiabá')).toEqual({ prefixo: 'OU', unidade: 'Cuiabá', uf: null })
+    expect(lerNomeEmpresa('Repasse OU Cuiabá/MT')).toEqual({ prefixo: 'OU', unidade: 'Cuiabá', uf: 'MT' })
+  })
+  it('só "Repasse" vira prefixo nulo, nunca some', () => {
+    expect(lerNomeEmpresa('Repasse')).toEqual({ prefixo: null, unidade: null, uf: null })
+  })
+})
+
 describe('extrairCampos', () => {
   it('converte number, date e mantém texto; inválido vira null', () => {
     const r = extrairCampos([
@@ -51,6 +61,14 @@ describe('extrairCampos', () => {
     const r = extrairCampos([cf('6a456883034bae001d955524', '1234,6'), cf('6a4568b298e8b8001d5145c1', '-5')])
     expect(r.capex).toBe(1235)
     expect(r.recebiveis).toBeNull()
+  })
+  it('lucro/prejuízo aceita negativo; os outros valores não', () => {
+    const r = extrairCampos([cf('6a4568ebca99ef00245738c4', '-12.500'), cf('6a4568a61553260023fbdbbf', '-3')])
+    expect(r.lucro_mensal).toBe(-12500)
+    expect(r.passivo).toBeNull()
+  })
+  it('número acima do que o banco guarda vira null, não derruba a rodada', () => {
+    expect(extrairCampos([cf('6a452bfa2d03ff0020d9a6a1', '99999999999999999999')]).valuation).toBeNull()
   })
   it('vazio, ausente ou formato estranho viram null', () => {
     expect(extrairCampos(null).status).toBeNull()

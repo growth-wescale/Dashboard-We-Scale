@@ -24,6 +24,22 @@ describe('Missão: apresentação e isolamento', () => {
     expect(html).toContain('4.932.000,00')
     expect(html).toContain('2.068.360,00')
   })
+  it('omite o aviso de contrato sem valor nos dois placares sem alterar receita nem contagem', () => {
+    const venda = { id_lead: 'a', ciclo: 1, marca: 'Inpot', status_atual: 'Ganho', valor_contrato: 1000, quantidade_unidades: 1, data_venda: '2026-10-02' }
+    const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, vendas: [
+      venda, { ...venda, id_lead: 'b', valor_contrato: null },
+    ] } }))
+    const placares = html.match(/<section class="missao-placar"[\s\S]*?<\/section>/g) ?? []
+    expect(placares).toHaveLength(2)
+    for (const placar of placares) {
+      expect(placar).not.toContain('sem valor de contrato')
+      expect(placar).not.toContain('Não acrescentam receita ao total')
+      expect(placar).toContain('2 negócios ganhos')
+      expect(placar).toContain('1.000,00')
+    }
+    expect(placares[0]).toContain('4.931.000,00')
+    expect(placares[1]).toContain('2.067.360,00')
+  })
   it('os dois placares recalculam receita, saldo, atingimento e ganhos com Legacy e sem Partner', () => {
     const venda = { id_lead: 'marca', ciclo: 1, marca: 'Inpot', status_atual: 'Ganho', valor_contrato: 1000, quantidade_unidades: 1, data_venda: '2026-10-02' }
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, vendas: [venda,

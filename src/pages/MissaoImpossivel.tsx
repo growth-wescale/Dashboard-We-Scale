@@ -38,7 +38,6 @@ function Placar({ titulo, meta, inicio, dados }: { titulo: string; meta: number;
     </> : <Progresso atual={r.receita} meta={meta} label={`Atingimento: ${titulo}`} referencia={(Date.parse(dados.hoje + 'T00:00:00Z') - Date.parse(inicio + 'T00:00:00Z') + 86400000) / (Date.parse('2027-01-01T00:00:00Z') - Date.parse(inicio + 'T00:00:00Z'))} />}
     <div className="missao-between"><span>{pct(r.receita / meta * 100)} atingidos</span><span>{r.negocios} negócios ganhos</span></div>
     <div className="missao-saldo"><span>{r.receita > meta ? 'Acima da meta' : 'Falta gerar'}</span><strong>{money(Math.abs(meta - r.receita))}</strong></div>
-    {r.semValor > 0 && <p className="missao-aviso">{r.semValor} negócio(s) ganho(s) sem valor de contrato. Não acrescentam receita ao total.</p>}
     <p className="missao-footnote">{fim >= inicio ? `${fmtBR(inicio)} a ${fmtBR(fim)}` : 'Período ainda não iniciado'} · pela data da venda</p>
   </section>
 }

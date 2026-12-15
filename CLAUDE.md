@@ -19,6 +19,7 @@ donos diferentes convivendo no mesmo app:
 |---|---|---|
 | Marketing | Visão Geral, Saúde da Marca, Acompanhamento Meta, S&OP Marketing | Gabriel |
 | **Expansão / Vendas** | **Visão Macro, Performance, Análise de Perda, Análise de Objeções, Relatórios, GP Setembro, Linha do Tempo, Configuração das Metas** | **Junior** |
+| **Repasse** (aba própria, desde 15/12/2026) | **Unidades, Negociações** — unidades à venda/transferência e os interessados nelas | **Junior** |
 
 **Junior mexe só nas abas de Vendas** — e, dentro delas, não em Análise de Objeções.
 
@@ -118,6 +119,8 @@ RD Station CRM ──webhook──> processar_deal_evento() ──> deal_snapsho
 | `vw_reuniao_live` | 1 linha por negócio/ciclo de LIVE (R1 em grupo) com Diagnóstico desde 01/11/2026, ligado à gravação do MeetRox que foi a R1 dele: a **primeira** gravação de Closer com o e-mail do negócio nos convidados, até 14 dias antes do Diagnóstico. Para negócio marcado LIVE, a primeira gravação **em grupo** (convidados de 2+ negócios) vem antes. A gravação só é sessão de LIVE se for a R1 de ≥1 negócio com `tipo_r1 = 'LIVE'` (o título não decide). `call_id` nulo = sem gravação. Base da linha "em N reuniões · M de LIVE". Fora do `dash_*`. Ver `docs/sql/2026-11-24-reuniao-live.sql` |
 | `vw_deal_gravacoes` | 1 linha por (negócio, gravação do MeetRox): só reunião de venda (o conjunto de `vw_closer_reunioes`), ligada pelo vínculo do MeetRox (`coalesce(id_deal, crm_deal_id)`) ou pelo e-mail do negócio nos convidados; `eh_live` = sessão de LIVE em `vw_reuniao_live`. Base da coluna "Gravações" dos pop-ups de deal. Ver `docs/sql/2026-11-24-deal-gravacoes.sql` |
 | `vw_ciclo_autoagendamento` | 1 linha por (negócio, ciclo) em que o lead agendou sozinho a partir de 01/12/2026: `corte_sdr` (instante a partir do qual o SDR perde o crédito), `origem`, `fonte_corte` (`pagina_criou`/`evento`/`sql_sdr`) e `primeira_sql_sdr`. Alimenta `vw_funil_vendas.sdr_sem_credito_desde` e `vw_funil_etapas_v2.credita_sdr`/`sql_conta`. Ver "Autoagendamento" na seção 4 e `docs/sql/2026-12-07-origem-agendamento.sql` |
+| `repasse_unidade` (+ `_prefixo`, `_status_hist`, `_negocio`) | espelho das Empresas "Repasse …" do RD (aba Repasse). Desde 15/12/2026. **Não confundir com `repasse_taxa_*`** (divisão da taxa de franquia). Ver "Repasse de unidades" |
+| `vw_repasse_unidades` / `vw_repasse_negocios` | base da aba Repasse. **Só `service_role` lê** (valuation, passivo, recebíveis do franqueado): o navegador passa pela Edge Function `ler-repasse-unidades` |
 | `vw_deal_origem_comercial` | 1 linha por deal: `Inbound` ou `Prospecção Ativa`. Agregado direto de `deal_eventos`, não passa pela cadeia cara de `vw_deal_ciclo`. `atribuicao_manual.origem_override` tem prioridade sobre a regra — ver seção "Inbound × Prospecção Ativa" |
 | `vw_repasse_taxa` | 1 linha por versão × marca do **repasse da taxa de franquia** (% que fica com a We Scale; o resto vai pra marca). Tabelas `repasse_taxa_versao`/`repasse_taxa_marca`, imutáveis. Ver regra "Repasse da taxa de franquia" na seção 4 |
 
@@ -330,6 +333,27 @@ tarefa a mais por dia. Sem o 1º WhatsApp enviado, o deal também não é movido
 sozinho de Novo MQL para Tentando Contato (`mover_no_disparo_*` e
 `mover_pendentes` dependem de um `enviado`). Lisô Laser está fora da lista
 desde 27/10.
+
+### Repasse de unidades (desde 15/12/2026)
+
+Aba **Repasse** (mesmo nível de Vendas), sub-abas **Unidades** e **Negociações**. Spec:
+`docs/superpowers/specs/2026-12-15-repasse-unidades-design.md`; SQL: `docs/sql/2026-12-15-repasse-unidades.sql`.
+
+- **A unidade é a Empresa do RD** cujo nome começa com "Repasse" (`Repasse OU - Cuiabá/MT`).
+  O prefixo diz a marca (`repasse_unidade_prefixo`: OU = Oral Unic **ligado**; LL/LISO = Lisô e
+  INPOT = Inpot **desligados** até a marca entrar no processo: `update ... set ativo = true`).
+  Empresa com "teste" no nome fica fora. Nome fora do padrão aparece em "Cadastro a conferir", nunca some.
+- **Status** = campo personalizado de Empresa "Status" (Análise Squad / Em Prospecção / Em Repasse /
+  Concluído). O antigo "Segmento" não é usado. Vazio = "Sem status". Toda mudança vira linha em
+  `repasse_unidade_status_hist` (1ª linha de cada empresa = ponto de partida, data real desconhecida).
+- **Negociações** = negócios do funil Repasse (`6a8ef358b82ba00020654de4`, 11 etapas, cadastradas em
+  `rd_funis_etapas` em 15/12) ligados à empresa pelo `organization` do RD. Sem empresa = "Sem unidade".
+- **Sincronização:** Edge Function `espelhar-repasse-rd` (pg_cron `espelho_repasse_rd`, minutos 7/22/37/52),
+  só lê o RD. Página com erro deixa a rodada `partial` e não marca nada como removido. Log em
+  `sync_execucao` (job `espelho_repasse_rd`).
+- **Leitura:** `ler-repasse-unidades` confere o login do Marketing, `tem_permissao`
+  (`aba.repasse-unidades` / `aba.repasse-unidades-negociacoes`) e **recusa quem é limitado a marcas**.
+  As views e tabelas não aceitam anon/authenticated.
 
 ### Abas de Vendas ao vivo (desde 03/11/2026)
 
@@ -684,6 +708,11 @@ src/hooks/useFunilEventos.ts  base ao vivo de vw_funil_etapas_v2 (dash_etapas)
 src/hooks/useMetasPerformance.ts  metas por colaborador/mês + `useMetaResumo` (meta por marca, soma vários meses, sem quebra por pessoa)
 src/hooks/useMetasTimeResumo.ts   meta do time por marca (SDR+Closer) — sem consumidor desde 01/10/2026
 src/hooks/useReunioesCloser.ts    lê vw_closer_reunioes inteira (sem filtro de data — recorte em reunioesCloser.ts)
+src/lib/repasseUnidades.ts        aba Repasse (unidades em repasse): KPIs, esteira de Status, cadastro a conferir (repetidas por Levenshtein), funil e matriz das negociações (puro, testado)
+src/lib/repasseUnidadesApi.ts     chamada à Edge Function ler-repasse-unidades (403 → ErroSemAcesso)
+src/hooks/useRepasseUnidades.ts   useRepasseUnidades/useRepasseNegocios: cache por usuário, descarta resposta velha
+src/pages/RepasseUnidades.tsx + RepasseNegociacoes.tsx + src/components/repasse/*  as duas sub-abas
+supabase/functions/espelhar-repasse-rd/ + ler-repasse-unidades/  sincronização RD → banco e leitura autenticada
 src/lib/repasse.ts                repasse da taxa de franquia: versão vigente na data da venda + divisão We Scale × marca (puro, testado)
 src/hooks/useRepasseTaxas.ts      lê vw_repasse_taxa; publicarRepasse() grava pela Edge Function gravar-repasse
 src/components/ui/DivisaoReceita.tsx  linha "We Scale / Marcas" dos cards de receita + bloco com quebra por marca
@@ -1042,7 +1071,7 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
   nova no RD = cadastrar a etapa nessa tabela **e** o nome cru em
   `etapa_canonica` (sem o 2º, o evento ganha nome mas não conta em etapa
   nenhuma). Em 15/10 só restam sem nome etapas de funis fora do dashboard:
-  Repasse (`6a8ef358b82ba00020654de6` e mais 3, ~220 eventos), Beauty Connection
+  Beauty Connection
   (`6ab14ed684645500206bee30` a `…34`, 22) e Funil de teste (6). A Oportunidade
   do Odonto Legacy (`6a724afc6886670020b2cb83`) foi resolvida em 15/10
 - [x] ~~`wf_5` usa janela fixa de 60 min, não o watermark~~ — RESOLVIDO (conferido
@@ -1102,6 +1131,35 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-15 — Aba Repasse: unidades em repasse e os interessados nelas
+
+Pedido do Junior (vindo da sessão do Processo de Repasse): levar o repasse de unidades para o
+dashboard, numa aba nova no nível de Vendas. Decisões dele no brainstorming: só administradores por
+enquanto (ele ajusta em Usuários & Acessos); o Status vem do campo "Status" da Empresa (não mais o
+Segmento); só entram empresas com "Repasse OU" no nome; duas visões (Unidades e Negociações);
+leitura só por uma Edge Function que confere login e permissão; empresas repetidas aparecem e são
+marcadas "Repetida". Regras na seção 3 ("Repasse de unidades").
+
+**Banco** (`docs/sql/2026-12-15-repasse-unidades.sql`, migrations `repasse_unidades` e
+`repasse_unidades_revisao`): 4 tabelas `repasse_unidade*`, 2 funções de gravação, 2 views (só
+service_role), as 11 etapas do funil Repasse em `rd_funis_etapas` (111 → 122 linhas; eram os ~220
+eventos sem nome da pendência de 15/10) e o pg_cron. `vw_funil_vendas` igual antes/depois (11.303
+linhas, mesmo md5), `v_cadencia_etapas_ativas` também (52).
+
+**Primeira carga (15/12):** 48 empresas "Repasse…" (36 OU, 5 LISO, 4 INPOT e 3 de teste da outra
+sessão), 218 negócios ligados. A aba mostra 34 unidades OU: Status vazio em todas no RD, Data de
+entrada vazia em todas (vale a criação da empresa, marcada "estimada"). Negociações: 211 abertas
+(Petrolina 116, São Bernardo 94, Jacarepaguá 1), 1 ganha, 6 perdidas. Cadastro a conferir pegou as
+repetidas (Ribeirão/Riberão Preto; Santa/Santana de Parnaíba ×3) e 3 sem UF no nome.
+
+**Revisão independente** do branch: sem Critical; 4 Important corrigidos (nome fora do padrão
+sumia; prejuízo mensal virava "—"; a data da mudança de Status podia herdar um `updated_at` antigo
+do RD; pessoa limitada a marcas conseguia ler chamando a função direto). Minors ficaram anotados no PR.
+
+Verificado: build + 1.457 testes (+39) + oxlint; vista renderizada com dado real e login de
+administrador (desktop e 375 px), pop-up da matriz conferido (Petrolina · Novos Leads = 110).
+
 
 ### 2026-12-11 (3) — 4 agendamentos da Cassiana creditados a ela; correção manual por ciclo
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { PageTop } from '@/components/ui/PageTop'
-import { useMetasClosers } from '@/hooks/useMetasClosers'
+import { useMetasClosers, metaDoTime } from '@/hooks/useMetasClosers'
 import type { CloserMeta } from '@/hooks/useMetasClosers'
 import { useMetasSDRs, type SdrMeta } from '@/hooks/useMetasSDRs'
 import { useHistoricoAtingimento } from '@/hooks/useHistoricoAtingimento'
@@ -145,8 +145,8 @@ function CampanhaDoMes({ mes, onMes }: { mes: string; onMes: (m: string) => void
   const totais = useMemo(() => {
     return closers.reduce(
       (acc, c) => ({
-        metaFin: acc.metaFin + c.metaFinanceira,
-        metaQtd: acc.metaQtd + c.metaQtdVendas,
+        metaFin: acc.metaFin + metaDoTime(c, c.metaFinanceira),
+        metaQtd: acc.metaQtd + metaDoTime(c, c.metaQtdVendas),
         realFin: acc.realFin + c.realizado,
         realQtd: acc.realQtd + c.realizadoQtd,
       }),

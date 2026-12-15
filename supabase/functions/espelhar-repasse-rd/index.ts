@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
         job: "espelho_repasse_rd", iniciado_em: iniciadoEm, terminado_em: new Date().toISOString(),
         status, checkpoint, erro: (checkpoint.erro as string | undefined) ?? null,
       });
-    } catch (_) { /* log nunca derruba a rodada */ }
+    } catch { /* log nunca derruba a rodada */ }
   };
 
   let token = "";

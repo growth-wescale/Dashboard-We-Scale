@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom'
 import { PageTop } from '@/components/ui/PageTop'
 import { MultiSelect, ordenarOpcoes } from '@/components/ui/MultiSelect'
 import { CardTitle, KTile, SCard } from '@/components/ui/v2'
-import {
-  BarrasHorizontais, EstadoTela, corOrdinal, fmtData, fmtHora, fmtInt, fmtReais, inputStyle, linkStyle, tdStyle, thStyle,
-} from '@/components/repasse/repasseUi'
+import { BarrasHorizontais, EstadoTela } from '@/components/repasse/repasseUi'
+import { corOrdinal, fmtData, fmtHora, fmtInt, fmtReais, inputStyle, linkStyle, tdStyle, thStyle } from '@/components/repasse/repasseFormato'
 import { useRepasseUnidades } from '@/hooks/useRepasseUnidades'
 import { STATUS_ORDEM, cadastroAConferir, diasDesde, esteiraPorStatus, filtrarUnidades, kpisUnidades } from '@/lib/repasseUnidades'
 

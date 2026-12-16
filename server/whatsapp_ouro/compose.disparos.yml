@@ -1,0 +1,36 @@
+services:
+  disparos-whatsapp:
+    image: wescale-retained:sha-5b2c0bf0279a
+    container_name: dashboard-disparos-whatsapp
+    entrypoint: [python]
+    command: [-B, /app/whatsapp_ouro/disparos_api.py]
+    user: "16463:16463"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    pids_limit: 96
+    mem_limit: 512m
+    volumes:
+      - .:/app/whatsapp_ouro:ro
+      - ../whatsapp_previa/prepare.py:/app/whatsapp_previa/prepare.py:ro
+      - /opt/dashboard-disparos/private:/run/disparos:ro
+    networks: [dashboard]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+    labels:
+      - "com.wescale.disparos.version=${DISPAROS_VERSION:?Versao obrigatoria}"
+      - traefik.enable=true
+      - traefik.docker.network=dashboard_default
+      - traefik.http.routers.disparos-whatsapp.priority=110
+      - traefik.http.routers.disparos-whatsapp.rule=Host(`dashboard.srv1816822.hstgr.cloud`) && PathPrefix(`/api/disparos-whatsapp/`)
+      - traefik.http.routers.disparos-whatsapp.entrypoints=websecure
+      - traefik.http.routers.disparos-whatsapp.tls.certresolver=letsencrypt
+      - traefik.http.services.disparos-whatsapp.loadbalancer.server.port=8080
+networks:
+  dashboard:
+    external: true
+    name: dashboard_default

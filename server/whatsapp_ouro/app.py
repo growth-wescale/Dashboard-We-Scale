@@ -53,6 +53,7 @@ def autorizar(settings, token):
     access = auth('/rest/v1/rpc/minhas_permissoes', b'{}')
     if not pode_ler_gastos(access):
         raise Error(403, 'access_denied')
+    return user, access
 
 
 def carregar(settings, fim):

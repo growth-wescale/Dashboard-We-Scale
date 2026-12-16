@@ -1,3 +1,4 @@
+import { campanhasApi, disparosAtivos } from '@/lib/previaWhatsapp'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { num, brl } from '@/lib/consumoWhatsapp'
@@ -30,14 +31,14 @@ function Detalhes({ rows, fechar }: { rows: CampanhaRD[]; fechar: () => void }) 
         data: { session },
       } = await supabase.auth.getSession()
       if (!session) throw Error()
-      const r = await fetch('/api/previa-whatsapp-campanhas/v1/contatos', {
+      const r = await fetch(campanhasApi + '/contatos', {
         method: 'POST',
         cache: 'no-store',
         signal: ac.signal,
         headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: rows.map((x) => x.id) }),
       })
-      if (r.status === 403) return setErro('A consulta nominal é exclusiva do operador autorizado na prévia.')
+      if (r.status === 403) return setErro('A consulta nominal é exclusiva do operador autorizado.')
       if (!r.ok) throw Error()
       const dados = validarContatosRD(await r.json(), rows)
       if (!ac.signal.aborted) setLista(dados)
@@ -133,7 +134,9 @@ function Tabela({
   rows,
   por,
   abrir,
+  permitido = false,
 }: {
+  permitido?: boolean
   rows: CampanhaRD[]
   por: 'marca' | 'grupo' | 'id'
   abrir: (r: CampanhaRD[]) => void
@@ -163,7 +166,7 @@ function Tabela({
             {grupos.map((grupo) => {
               const t = medirRD(grupo),
                 x = grupo[0]
-              const ver = por === 'id' && oficiais(grupo).length > 0
+              const ver = permitido && por === 'id' && oficiais(grupo).length > 0
               return (
                 <tr key={x[por]}>
                   <th scope="row">
@@ -236,6 +239,7 @@ export function DisparosWhatsapp({ dados }: { dados: ResumoRD }) {
     .sort((a, b) => b.dia.localeCompare(a.dia))
   const t = medirRD(rows),
     testes = medirRD(rows.filter((x) => x.tipo === 'Teste'))
+  const permitido = !disparosAtivos || dados.podeExportar === true
   const campanhas = oficiais(rows)
   const cards = metricas
     ? [
@@ -362,10 +366,11 @@ export function DisparosWhatsapp({ dados }: { dados: ResumoRD }) {
                 registros com clique sem entrega confirmada ficam fora da taxa. Outras interações registradas à
                 parte ({num(t.outros)}).
               </p>
-              {!!campanhas.length && (
+              {!permitido && <p className="wa-note">Contatos e exportação restritos ao operador autorizado.</p>}
+              {permitido && !!campanhas.length && (
                 <button onClick={() => abrir(campanhas)}>Ver contatos com clique · somente disparos</button>
               )}
-              <Tabela rows={rows} por="id" abrir={abrir} />
+              <Tabela rows={rows} por="id" permitido={permitido} abrir={abrir} />
               <Tabela rows={rows} por="marca" abrir={abrir} />
               <Tabela rows={finalidade} por="grupo" abrir={abrir} />
             </>
@@ -373,7 +378,7 @@ export function DisparosWhatsapp({ dados }: { dados: ResumoRD }) {
           <GraficosWhatsapp consumo={graficoRD(rows, inicio, fim)} soMensagens={metricas} />
         </>
       )}
-      {selecao && <Detalhes rows={selecao} fechar={() => abrir(null)} />}
+      {permitido && selecao && <Detalhes rows={selecao} fechar={() => abrir(null)} />}
     </>
   )
 }

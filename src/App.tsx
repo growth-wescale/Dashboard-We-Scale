@@ -51,7 +51,7 @@ const Okrs              = lazyWithRetry(() => import('@/pages/Okrs').then(m => (
 const SopMarketing      = lazyWithRetry(() => import('@/pages/SopMarketing').then(m => ({ default: m.SopMarketing })))
 const Nutricao = lazyWithRetry(() => import('@/pages/Nutricao').then(m => ({ default: m.Nutricao })))
 // Verificar a flag no próprio import evita gerar o chunk nominal no build da ouro.
-const GastosWhatsapp    = lazyWithRetry(() => import.meta.env.VITE_PREVIA_WHATSAPP_CAMPANHAS === 'true' && whatsappCampanhasPrevia
+const GastosWhatsapp    = lazyWithRetry(() => import.meta.env.VITE_DISPAROS_WHATSAPP_ENABLED === 'true' || (import.meta.env.VITE_PREVIA_WHATSAPP_CAMPANHAS === 'true' && whatsappCampanhasPrevia)
   ? import('@/pages/CampanhasWhatsappPrevia').then(m => ({ default: m.CampanhasWhatsappPrevia }))
   : import('@/pages/GastosWhatsapp').then(m => ({ default: m.GastosWhatsapp })))
 const FunilVendas       = lazyWithRetry(() => import('@/pages/FunilVendas').then(m => ({ default: m.FunilVendas })))

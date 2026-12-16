@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captacaoMissao, etapasMissao, funilInversoMissao, metaCadastrada, metaPeriodoMissao, MESES_MISSAO, pacingMissao, projecaoMqlMidia, proximoDia, realizadoMissao, realizadoPlacaresMissao, type DadosMissao, type MetaMissaoRow, type VendaMissaoRow } from './missaoMetas'
+import { captacaoMissao, etapasMissao, funilInversoMissao, metaCadastrada, metaPeriodoMissao, MESES_MISSAO, pacingMissao, projecaoMqlMidia, proximoDia, realizadoMissao, realizadoAnualMissao, type DadosMissao, type MetaMissaoRow, type VendaMissaoRow } from './missaoMetas'
 import type { Lead } from './types'
 
 const meta: MetaMissaoRow = { mes_referencia: '2026-10-01', marca: 'Inpot', funcao: 'Closer', meta_financeira: 1000, meta_qtd_vendas: 2, meta_sql: null, meta_volume_sal: null }
@@ -97,29 +97,13 @@ describe('Missão: funil inverso aprovado em 20/10, exclusivo desta página', ()
 })
 
 describe('Missão: realizado', () => {
-  it('inclui somente o contrato de Odonto Club de setembro, uma vez e apenas no período da venda', () => {
+  it('retira a exceção de setembro de Odonto Club sob Partner e exclui os produtos de Legacy', () => {
     const club = { ...venda, id_lead: '6ab2b244d8374800247906c7', marca: 'Scale Partner', data_venda: '2026-09-25T13:26:08.949Z', valor_contrato: 35_880 }
-    const rows = [club, { ...club, marca: 'We Scale' }, { ...club, id_lead: 'outro' }, { ...club, ciclo: 2 }]
-    const anual = (vendas: VendaMissaoRow[]) => realizadoPlacaresMissao(vendas, '2026-01-01', '2026-12-15')
-    expect(anual(rows)).toMatchObject({ receita: 35_880, negocios: 1 })
-    expect(anual([...rows, { ...club, marca: 'Odonto Legacy' }])).toMatchObject({ receita: 35_880, negocios: 1 })
-    expect(anual([{ ...club, status_atual: 'Perdido' }]).negocios).toBe(0)
-    expect(anual([{ ...club, data_venda: '2026-10-01' }]).negocios).toBe(0)
-    expect(anual([]).receita).toBe(0)
-    expect(anual([{ ...club, valor_contrato: 30_000 }]).receita).toBe(30_000)
-    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-09-24').negocios).toBe(0)
-    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-15')).toMatchObject({ receita: 0, negocios: 0 })
+    const marcas = ['Odonto Legacy', 'Odonto Scale', 'Odonto Club', 'Premium Club', 'Club Premium', 'ClubPremium', 'We Scale']
+    const rows = [club, ...marcas.map((marca, i) => ({ ...venda, id_lead: String(i), marca, data_venda: '2026-11-13', valor_contrato: 22_000 }))]
+    expect(realizadoAnualMissao(rows, '2026-12-15')).toEqual({ receita: 0, negocios: 0, unidades: 0, semValor: 0 })
   })
-  it('mantém a venda de 13/11 em Legacy uma vez, sem importar o histórico de Premium Club para o anual', () => {
-    const legacy = { ...venda, marca: 'Odonto Legacy', data_venda: '2026-11-13', valor_contrato: 22_000 }
-    const historico = { ...legacy, id_lead: 'historico', marca: 'Premium Club', data_venda: '2026-03-01' }
-    const rows = [legacy, { ...legacy, marca: 'Odonto Scale' }, historico, { ...legacy, id_lead: 'partner', marca: 'Scale Partner' }]
-    for (const inicio of ['2026-01-01', '2026-10-01']) {
-      expect(realizadoPlacaresMissao(rows, inicio, '2026-11-12').receita).toBe(0)
-      expect(realizadoPlacaresMissao(rows, inicio, '2026-11-13')).toMatchObject({ receita: 22_000, negocios: 1 })
-    }
-  })
-  it('placares incluem Legacy e Odonto Scale e excluem Scale Partner e We Scale', () => {
+  it('preserva as demais marcas, ajustes, deduplicação e contratos sem valor no anual', () => {
     const rows = [venda, venda,
       { ...venda, id_lead: 'setembro', marca: 'Viva', data_venda: '2026-10-01T02:59:59Z' },
       { ...venda, id_lead: 'ajuste', marca: 'Oral Unic', valor_contrato: -10 },
@@ -129,17 +113,16 @@ describe('Missão: realizado', () => {
       ...['Odonto Legacy', 'Odonto Scale', 'Scale Partner', 'We Scale'].map((marca, i) => ({ ...venda, id_lead: `produto-${i}`, marca, valor_contrato: i === 0 ? null : 200 })),
     ]
     const original = structuredClone(rows)
-    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 390.5, unidades: 18, negocios: 6, semValor: 2 })
-    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-01')).toEqual({ receita: 290.25, unidades: 15, negocios: 5, semValor: 2 })
+    expect(realizadoAnualMissao(rows, '2026-12-01')).toEqual({ receita: 190.5, unidades: 12, negocios: 4, semValor: 1 })
     expect(realizadoMissao(rows, '2026-01-01', '2026-12-01')).toEqual({ receita: 790.5, unidades: 24, negocios: 8, semValor: 2 })
     expect(rows).toEqual(original)
   })
-  it('conta Legacy uma vez por ciclo e respeita a virada do trimestre em Brasília', () => {
-    const legacy = { ...venda, marca: 'Odonto Legacy', data_venda: '2026-10-01T02:59:59Z' }
-    const rows = [legacy, { ...legacy, marca: 'Odonto Scale' },
-      { ...legacy, ciclo: 2, data_venda: '2026-10-01T03:00:00Z' }]
-    expect(realizadoPlacaresMissao(rows, '2026-01-01', '2026-12-15')).toMatchObject({ receita: 200.5, negocios: 2 })
-    expect(realizadoPlacaresMissao(rows, '2026-10-01', '2026-12-15')).toMatchObject({ receita: 100.25, negocios: 1 })
+  it('conta cada ciclo da franquia uma vez e respeita janeiro e o corte em Brasília', () => {
+    const anterior = { ...venda, data_venda: '2026-01-01T02:59:59Z' }
+    const primeira = { ...venda, data_venda: '2026-01-01T03:00:00Z' }
+    const rows = [anterior, primeira, primeira, { ...venda, ciclo: 2, data_venda: '2026-10-01T03:00:00Z' }]
+    expect(realizadoAnualMissao(rows, '2026-09-30')).toMatchObject({ receita: 100.25, negocios: 1 })
+    expect(realizadoAnualMissao(rows, '2026-10-01')).toMatchObject({ receita: 200.5, negocios: 2 })
   })
   it('quadro de metas soma sete marcas no mês, preservando ausência de cadastro', () => {
     const dados: DadosMissao = { hoje: '2026-10-07', atualizadoEm: '', etapas: [], midia: [],

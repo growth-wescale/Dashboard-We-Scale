@@ -41,7 +41,7 @@ A rota `/gastos-whatsapp` usa o gateway exclusivo de leitura em produção, com 
 
 ### Marketing · Acompanhamento Meta
 
-Os placares anual e trimestral incluem Odonto Legacy e Odonto Scale. A meta anual de 2026 inclui R$ 211.364 de Legacy e totaliza R$ 5.143.364. Vendas próprias de Partner ficam fora. O contrato de Odonto Club de 25/09 entra em Legacy mesmo cadastrado como Partner. A tabela mensal segue com sete marcas. Os placares não exibem o aviso de contrato sem valor.
+Acompanhamento Meta tem somente o placar anual de 2026, com meta de R$ 4.932.000. Receita e contagem excluem Legacy (Odonto Scale), Odonto Club, Premium Club e Partner (We Scale), sem exceção em setembro. A tabela mensal segue com sete marcas. O placar não exibe o aviso de contrato sem valor.
 
 A leitura de leads do mês em `missaoConsulta.ts` pagina de 500 em 500 até confirmar o término, com teto de 50.000 registros, contagem total quando disponível e rejeição de IDs repetidos ou resposta incompleta. O volume inclui contatos e captações; não equivale à quantidade de MQLs. Critérios dos indicadores, filtros, fontes e timeout permanecem inalterados.
 
@@ -7695,6 +7695,6 @@ A autorização de Gabriel substitui a exclusão de Legacy de 01/12. O recorte u
 
 Removido o aviso de contrato sem valor nos placares anual e trimestral. A mudança é visual. A contagem de ganhos e os cálculos de receita, saldo e atingimento continuam usando os mesmos critérios.
 
-### 15/12/2026 — Meta anual e Odonto Club
+### 15/12/2026 — Meta anual e Odonto Club (histórico superado)
 
 Gabriel aprovou a parcela de R$ 211.364 de Legacy no anual. O contrato de 13/11 (R$ 22.000) permanece em Legacy uma vez, sem incluir a marca histórica Premium Club. A venda de Club de 25/09 foi conciliada por ID e valor com a ouro. A exceção no placar considera o negócio, o ciclo e a data e usa o valor da origem uma vez. Meta trimestral e consultas preservadas.

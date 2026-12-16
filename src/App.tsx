@@ -1,6 +1,6 @@
 import { nutricaoAtiva } from '@/lib/nutricao'
 import { marketingMensalAtivo } from '@/lib/previaMensal'
-import { whatsappAtivo } from '@/lib/previaWhatsapp'
+import { whatsappAtivo, whatsappCampanhasPrevia } from '@/lib/previaWhatsapp'
 import { CoberturaMensalPrevia } from '@/components/marketing/CoberturaMensalPrevia'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
@@ -50,7 +50,10 @@ const SaudeDaMarca      = lazyWithRetry(() => import('@/pages/SaudeDaMarca').the
 const Okrs              = lazyWithRetry(() => import('@/pages/Okrs').then(m => ({ default: m.Okrs })))
 const SopMarketing      = lazyWithRetry(() => import('@/pages/SopMarketing').then(m => ({ default: m.SopMarketing })))
 const Nutricao = lazyWithRetry(() => import('@/pages/Nutricao').then(m => ({ default: m.Nutricao })))
-const GastosWhatsapp    = lazyWithRetry(() => import('@/pages/GastosWhatsapp').then(m => ({ default: m.GastosWhatsapp })))
+// Verificar a flag no próprio import evita gerar o chunk nominal no build da ouro.
+const GastosWhatsapp    = lazyWithRetry(() => import.meta.env.VITE_PREVIA_WHATSAPP_CAMPANHAS === 'true' && whatsappCampanhasPrevia
+  ? import('@/pages/CampanhasWhatsappPrevia').then(m => ({ default: m.CampanhasWhatsappPrevia }))
+  : import('@/pages/GastosWhatsapp').then(m => ({ default: m.GastosWhatsapp })))
 const FunilVendas       = lazyWithRetry(() => import('@/pages/FunilVendas').then(m => ({ default: m.FunilVendas })))
 const PerformanceVendas = lazyWithRetry(() => import('@/pages/PerformanceVendas').then(m => ({ default: m.PerformanceVendas })))
 const AnalisePerda      = lazyWithRetry(() => import('@/pages/AnalisePerda').then(m => ({ default: m.AnalisePerda })))

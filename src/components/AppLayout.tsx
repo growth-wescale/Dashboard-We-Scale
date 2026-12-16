@@ -194,7 +194,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     for (const item of NAV_ITEMS) {
       if (item.key === 'vendas') {
         if (nutricaoAtiva && podeRota(pode, '/nutricao')) itens.push({ key: 'nutricao', label: nutricaoPrevia ? 'Nutrição · prévia' : 'Nutrição', icon: <MessageCircle size={16} /> })
-        if (podeRota(pode, '/gastos-whatsapp')) itens.push({ key: 'gastos-whatsapp', label: 'Gastos de WhatsApp', icon: <MessageCircle size={16} /> })
+        if (podeRota(pode, '/gastos-whatsapp')) itens.push({ key: 'gastos-whatsapp', label: 'Disparos de WhatsApp', icon: <MessageCircle size={16} /> })
         const subs = VENDAS_SUB.filter(s => podeRota(pode, `/${s.key}`))
         if (subs.length > 0) itens.push({ ...item, subItems: subs })
         continue

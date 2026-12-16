@@ -46,3 +46,18 @@
   .wa-bar { width: var(--wa-bar-size); height: 100%; border-radius: 2px; }
   .wa-bar b { inset: 50% auto auto calc(100% + 5px); transform: translateY(-50%); font-size: 11px; }
 }
+
+.wa-page .rd-abas button { font-size: 14px; padding: 10px 22px; font-weight: 600 }
+.rd-tabela .wa-scroll { max-height: 480px }
+.rd-tabela thead th { position: sticky; top: 0; background: var(--ws-surface); z-index: 1 }
+.rd-tabela th:first-child { min-width: 180px; max-width: 320px; overflow-wrap: anywhere }
+.rd-tabela td,.rd-tabela th:not(:first-child) { text-align: right; white-space: nowrap }
+.rd-tabela td button { color: var(--ws-vinho-a); font-weight: 700; text-decoration: underline }
+.rd-dialog { margin: auto; color: inherit; background: var(--ws-surface); width:min(92vw, 1024px); border: 1px solid var(--ws-border); border-radius: 16px; padding: 24px; font-size: 14px }
+.rd-dialog::backdrop { background: rgb(25 12 27 / 40%) }
+.rd-dialog header { display:flex; justify-content:space-between; align-items: center; gap:12px; overflow-wrap:anywhere }
+.rd-dialog .wa-scroll { max-height: 52vh }
+.rd-dialog td { overflow-wrap:anywhere; min-width:120px }
+.rd-dialog td:nth-child(2) { min-width:200px }
+.wa-toolbar select { max-width: 190px }
+@media(max-width:650px){.rd-tabela,.rd-dialog {padding:12px}.wa-page .wa-kpis article{flex-wrap:wrap}.wa-page .wa-kpis small{width:100%}}

@@ -35,9 +35,9 @@ Análise de Termos vive **dentro** de Saúde da Marca (aba "termos" por marca), 
 
 A folha de Legacy preserva inscrições históricas até outubro em `comunidadeLegacy.ts`. Novembro usa presenças externas do Zoom em `presencasLivesLegacy.ts`, deduplicadas por e-mail por encontro e entre encontros, sem identificadores no cliente. A contagem de membros ativos tem fonte própria.
 
-### Marketing · Gastos de WhatsApp
+### Marketing · Disparos de WhatsApp
 
-A rota `/gastos-whatsapp` usa o gateway exclusivo de leitura em produção, com sessão de Marketing de acesso total. A página apresenta custo e mensagens por dia, totais por marca, consumo por conta e atribuição por finalidade. Os vínculos de outubro estão em `server/whatsapp_previa/eventos.sql`.
+A rota `/gastos-whatsapp` usa o gateway exclusivo de leitura em produção, com sessão de Marketing de acesso total. A página apresenta custo e mensagens por dia, totais por marca, consumo por conta e atribuição por finalidade. Os vínculos de outubro estão em `server/whatsapp_previa/eventos.sql`. A prévia de campanhas exige localhost e flag própria. A consulta nominal é exclusiva do operador configurado no servidor. Ver `server/whatsapp_previa/README.md`.
 
 ### Marketing · Acompanhamento Meta
 
@@ -7659,6 +7659,13 @@ Branch `codex/okrs-paginacao-completa`, base publicada `8dccda2`. A aba falhava 
 1.322 testes aprovados, build e lint sem erros. Cobertura de outubro/novembro com fixtures, limites, duplicação, truncamento, aborto e integração do cliente Supabase/adaptador mensal reais (uma leitura da ouro para dez páginas). Agregados de novembro consultados independentemente no Metabase; baseline de outubro capturado na produção autenticada. A comparação visual da prévia dos dois meses permanece pendente: login confirmado pelo usuário no navegador interno, mas ferramenta falha na inicialização por configuração do caminho do workspace. Não confundir os testes automatizados com QA autenticado. Evidência privada em `outputs/audits/okrs-paginacao-20261126.local/`. PR em rascunho até concluir essa conferência; sem publicação, RD, fatos DW ou Vendas alterados.
 
 
+### 27/11/2026 — WhatsApp: prévia de campanhas e confirmação no RD (não publicada)
+
+Branch `codex/whatsapp-campanhas-previa`, base publicada `40b5ce1`. Nova página/contrato isolados por flag local, com filtros, gráficos, eventos e separação de finalidade. Testes incluídos no custo total por decisão posterior de Gabriel, com subtotal próprio; rotina fora dos indicadores de campanhas. RD usado só para confirmação: 156 fichas/IDs conferidos, incluindo 31 nomes com teste; 37 fichas com envio/conclusão em novembro, sete com teste no nome. Nenhum contador da interface alimenta a prévia.
+
+A leitura `server/whatsapp_previa/campanhas.py` usa exclusivamente métricas da ouro e mantém modelos sem vínculo em pendências. A relação por ID de campanha ainda não está exposta; não há totais reais de campanhas validados nem QA visual da nova página. Detalhe do contrato/limites em `server/whatsapp_previa/README.md`. Testes de população, deduplicação, cobertura e bloqueio da flag fora do localhost aprovados; build aprovado. Sem PR, push, publicação, mudanças em RD, fatos do DW, Vendas ou serviços de produção. Inventário e evidência agregada privados em `outputs/audits/whatsapp-campanhas-20261127.local/`.
+
+
 ### 30/11/2026 — S&OP Legacy: comunidade243 e quatro lives de novembro
 
 Comunidade de novembro atualizada para243 membros, corte30/11, por confirmação de Gabriel. Export detalhado `meetinglistdetails_2026_11_01_2026_11_30.csv`, SHA256 `35f5e5d74b14680b703cf467127818b9d23ce29b5a7c16e91192763172ec953b`:67 registros,46 entradas externas nas quatro datas viram31 presenças após deduplicação; internos/anfitrião excluídos.05/11:6,12/11:9,19/11:8,26/11:8; acumulado6/14/16/20,20 e-mails únicos e6 recorrentes. Contagens anteriores idênticas. Sessão curta27/11 fora por confirmação explícita de Gabriel; somente as quatro lives semanais. Não unir identidades diferentes por nome. Código contém só coortes agregadas, sem contatos. Outubro preservado.
@@ -7698,3 +7705,9 @@ Removido o aviso de contrato sem valor nos placares anual e trimestral. A mudan�
 ### 15/12/2026 — Meta anual e Odonto Club (histórico superado)
 
 Gabriel aprovou a parcela de R$ 211.364 de Legacy no anual. O contrato de 13/11 (R$ 22.000) permanece em Legacy uma vez, sem incluir a marca histórica Premium Club. A venda de Club de 25/09 foi conciliada por ID e valor com a ouro. A exceção no placar considera o negócio, o ciclo e a data e usa o valor da origem uma vez. Meta trimestral e consultas preservadas.
+
+### 16/12/2026 — Disparos de WhatsApp em prévia local
+
+A rota e a permissão existentes foram preservadas. O build normal mantém o gateway da ouro com o novo nome. A prévia de campanhas usa uma flag exclusiva de localhost. A versão por ID do RD separa os relatórios da leitura por modelo e calcula R$ 0,45 por envio confirmado, incluindo testes no custo. O CSV nominal restrito deduplica telefones e exige correspondência de ID e telefone para exibir e-mail.
+
+Conferência local com dados reais e sessão de teste sobre o inventário de 15/12. Conferidos resumo, lista, exportação por marca e consolidado. Acesso real do operador ainda sem QA na sessão do usuário. As duas rotas de descoberta e detalhe v1 seguem em 403. Não ativar leitura nominal em produção pelo merge. Procedimento em `server/whatsapp_previa/README.md`.

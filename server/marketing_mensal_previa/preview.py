@@ -16,8 +16,10 @@ sys.path.insert(0, str(ROOT.parent / 'outubro_ouro'))
 from perfil import consulta_perfil, linha_negocio
 sys.path.insert(0, str(ROOT.parent / 'whatsapp_ouro'))
 from acesso import pode_ler_gastos
-sys.path.insert(0, str(ROOT.parent / 'whatsapp_previa'))
-from disparos import resumo_rd, contatos_rd, operador
+# A prévia de Nutrição também importa este servidor. Não coloque o diretório
+# de WhatsApp à frente dela, pois ambos possuem prepare.py e test_prepare.py.
+sys.path.insert(0, str(ROOT.parent))
+from whatsapp_previa.disparos import resumo_rd, contatos_rd, operador
 
 HOST = 'https://dashboard.srv1816822.hstgr.cloud'
 LOCAL = 'http://127.0.0.1:4173'

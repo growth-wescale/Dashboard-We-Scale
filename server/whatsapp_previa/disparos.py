@@ -6,7 +6,10 @@ from pathlib import Path
 import re
 import unicodedata
 
-from relatorios_rd import CID, guardar
+if __package__:
+    from .relatorios_rd import CID, DEFAULT, Leitura, guardar
+else:
+    from relatorios_rd import CID, DEFAULT, Leitura, guardar
 
 
 def categoria(nome):
@@ -232,7 +235,6 @@ def operador(access, perfil, email):
 if __name__ == "__main__":
     from argparse import ArgumentParser
     import os
-    from relatorios_rd import DEFAULT, Leitura
 
     parser = ArgumentParser(description="Prévia privada de disparos por ID conhecido.")
     parser.add_argument("inventario", type=Path)

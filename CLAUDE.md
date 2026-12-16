@@ -7705,3 +7705,9 @@ Removido o aviso de contrato sem valor nos placares anual e trimestral. A mudan�
 ### 15/12/2026 — Meta anual e Odonto Club (histórico superado)
 
 Gabriel aprovou a parcela de R$ 211.364 de Legacy no anual. O contrato de 13/11 (R$ 22.000) permanece em Legacy uma vez, sem incluir a marca histórica Premium Club. A venda de Club de 25/09 foi conciliada por ID e valor com a ouro. A exceção no placar considera o negócio, o ciclo e a data e usa o valor da origem uma vez. Meta trimestral e consultas preservadas.
+
+### 16/12/2026 — Disparos de WhatsApp em prévia local
+
+A rota e a permissão existentes foram preservadas. O build normal mantém o gateway da ouro com o novo nome. A prévia de campanhas usa uma flag exclusiva de localhost. A versão por ID do RD separa os relatórios da leitura por modelo e calcula R$ 0,45 por envio confirmado, incluindo testes no custo. O CSV nominal restrito deduplica telefones e exige correspondência de ID e telefone para exibir e-mail.
+
+Conferência local com dados reais e sessão de teste sobre o inventário de 15/12. Conferidos resumo, lista, exportação por marca e consolidado. Acesso real do operador ainda sem QA na sessão do usuário. As duas rotas de descoberta e detalhe v1 seguem em 403. Não ativar leitura nominal em produção pelo merge. Procedimento em `server/whatsapp_previa/README.md`.

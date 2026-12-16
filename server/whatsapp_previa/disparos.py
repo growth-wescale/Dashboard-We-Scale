@@ -82,6 +82,9 @@ def enriquecer(api, inventario, pasta):
             try:
                 d = api.get("/v2/contacts/" + fone + "/exists?channel=whatsapp")
             except ValueError as exc:
+                if str(exc) == "HTTP 400":
+                    pendencias["consulta recusada (400)"] += 1
+                    continue
                 if str(exc) == "HTTP 404":
                     pendencias["não localizado"] += 1
                     continue

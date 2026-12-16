@@ -11,6 +11,8 @@ class TestRD(unittest.TestCase):
         class Fake:
             def get(self, rota):
                 telefone = rota.split("/")[3]
+                if telefone.endswith("5"):
+                    raise ValueError("HTTP 400")
                 return dict(
                     data=dict(
                         _id="errado" if telefone.endswith("2") else telefone,
@@ -25,7 +27,7 @@ class TestRD(unittest.TestCase):
             inv = path / "inventario"
             inv.write_text(json.dumps([dict(id=cid, nome="Eletrovias D1")]))
             rows = []
-            for tel in ("12025550101", "5511999999902", "5511999999903", "5511999999904"):
+            for tel in ("12025550101", "5511999999902", "5511999999903", "12025550105", "5511999999904"):
                 rows.append(
                     dict(
                         contact_id=tel,
@@ -43,10 +45,11 @@ class TestRD(unittest.TestCase):
             controle = enriquecer(Fake(), inv, path)
             self.assertEqual(controle["com_email"], 1)
             self.assertEqual(controle["pares_confirmados"], 2)
-            self.assertEqual(sum(controle["pendencias"].values()), 2)
+            self.assertEqual(sum(controle["pendencias"].values()), 3)
+            self.assertEqual(controle["pendencias"]["consulta recusada (400)"], 1)
             resultado = contatos_rd(inv, path, [cid])
-            self.assertEqual([c["email"] for c in resultado], ["teste@example.org", "", "", ""])
-            self.assertEqual([c["cadastroConfirmado"] for c in resultado], [True, False, False, True])
+            self.assertEqual([c["email"] for c in resultado], ["teste@example.org", "", "", "", ""])
+            self.assertEqual([c["cadastroConfirmado"] for c in resultado], [True, False, False, False, True])
             teste = "b" * 24
             inv.write_text(
                 json.dumps([dict(id=cid, nome="Eletrovias D1"), dict(id=teste, nome="Teste Eletrovias")])

@@ -18,6 +18,7 @@ export type CampanhaRD = {
   outros: number
 }
 export type ResumoRD = {
+  podeExportar?: boolean
   versao: 4
   fonte: 'rd-v4'
   gerado: string

@@ -1,3 +1,4 @@
+import { campanhasApi, disparosAtivos } from '@/lib/previaWhatsapp'
 import { useEffect, useMemo, useState } from 'react'
 import { useAcesso } from '@/contexts/AcessoContext'
 import { supabase } from '@/lib/supabase'
@@ -104,15 +105,15 @@ export function CampanhasWhatsappPrevia() {
     void (async()=>{
       const {data:{session}}=await supabase.auth.getSession()
       if(!session) throw new Error()
-      const r=await fetch('/api/previa-whatsapp-campanhas/v1/resumo',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:'{}',signal:controller.signal})
+      const r=await fetch(campanhasApi + '/resumo',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:'{}',signal:controller.signal})
       if(!r.ok) throw new Error()
       const raw=await r.json()
-      const snapshot=raw?.versao===4?validarRD(raw):validarCampanhas(raw)
+      const snapshot=disparosAtivos||raw?.versao===4?validarRD(raw):validarCampanhas(raw)
       if(!controller.signal.aborted)setDados(snapshot)
     })().catch(()=>{if(!controller.signal.aborted)setErro(true)})
     return()=>controller.abort()
   },[autorizado,tentativa])
-  return <main className="wa-page"><header><h1>Disparos de WhatsApp</h1><p>Prévia local{dados&&` · Conferência de ${new Date(dados.gerado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`}</p></header>
+  return <main className="wa-page"><header><h1>Disparos de WhatsApp</h1><p>{disparosAtivos?'Histórico de campanhas · Atualização por lote':'Prévia local'}{dados&&` · Conferência de ${new Date(dados.gerado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} (Brasília)`}</p></header>
     {!autorizado?<p>Acesso restrito.</p>:erro?<div role="alert">Não foi possível carregar as campanhas. <button onClick={()=>repetir(v=>v+1)}>Tentar novamente</button></div>:dados?dados.versao===4?<DisparosWhatsapp dados={dados}/>:<ResumoCampanhas dados={dados}/>:<p role="status">Carregando campanhas…</p>}
   </main>
 }

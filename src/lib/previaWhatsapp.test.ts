@@ -21,3 +21,13 @@ it('preserva a página atual quando a prévia não foi habilitada', async () => 
   vi.stubGlobal('location', { hostname: 'localhost' })
   expect((await import('./previaWhatsapp')).whatsappCampanhasPrevia).toBe(false)
 })
+
+it('separa as rotas do lote publicado e da prévia local', async () => {
+  vi.stubEnv('VITE_DISPAROS_WHATSAPP_ENABLED', 'true')
+  vi.stubEnv('VITE_PREVIA_WHATSAPP_CAMPANHAS', 'true')
+  vi.stubGlobal('location', { hostname: 'dashboard.srv1816822.hstgr.cloud' })
+  expect((await import('./previaWhatsapp')).campanhasApi).toBe('/api/disparos-whatsapp/v1')
+  vi.resetModules()
+  vi.stubGlobal('location', { hostname: '127.0.0.1' })
+  expect((await import('./previaWhatsapp')).campanhasApi).toBe('/api/previa-whatsapp-campanhas/v1')
+})

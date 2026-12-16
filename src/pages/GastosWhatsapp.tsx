@@ -164,7 +164,7 @@ export function GastosWhatsapp(){
     void carregar().catch(()=>{if(!ctrl.signal.aborted)setErro(true)})
     return ()=>ctrl.abort()
   },[autorizado,tentativa])
-  return <main className="wa-page"><header><h1>Gastos de WhatsApp</h1>{dados&&<p><CalendarDays size={15}/> Consulta de {new Date(dados.gerado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} · Brasília</p>}</header>
+  return <main className="wa-page"><header><h1>Disparos de WhatsApp</h1>{dados&&<p><CalendarDays size={15}/> Consulta de {new Date(dados.gerado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} · Brasília</p>}</header>
     {!autorizado?<p>Acesso restrito.</p>:erro?<div role="alert">Não foi possível carregar os dados. <button onClick={()=>repetir(n=>n+1)}>Tentar novamente</button></div>:dados?<Resumo dados={dados}/>:<p role="status">Carregando gastos de WhatsApp…</p>}
   </main>
 }

@@ -91,11 +91,12 @@ function Linhas({ consumo, metrica, titulo }: { consumo: ConsumoMarcas; metrica:
   </div>
 }
 
-export function GraficosWhatsapp({ consumo }: { consumo: ConsumoMarcas }) {
+export function GraficosWhatsapp({ consumo, soMensagens = false }: { consumo: ConsumoMarcas; soMensagens?: boolean }) {
   const [mensagens, setMensagens] = useState<'enviados' | 'entregues'>('enviados')
   const barras = consumo.series.filter(s=>s.custo!==null)
   const maior = Math.max(0,...barras.map(s=>s.custo!))
   return <>
+    {!soMensagens && <>
     <section className="wa-section wa-chart"><header><h2>Custo diário por marca</h2><span>Custo estimado · R$</span></header>
       <Linhas consumo={consumo} metrica="custo" titulo="Custo diário por marca em reais"/>
     </section>
@@ -107,6 +108,7 @@ export function GraficosWhatsapp({ consumo }: { consumo: ConsumoMarcas }) {
         </div>)}
       </div></div> : <p className="wa-no-series">Sem medição de custo no período selecionado.</p>}
     </section>
+    </>}
     <section className="wa-section wa-chart"><header><h2>Mensagens por dia</h2>
       <div className="wa-toggle" role="group" aria-label="Métrica de mensagens">{(['enviados','entregues'] as const).map(tipo=>
         <button key={tipo} type="button" aria-pressed={mensagens===tipo} onClick={()=>setMensagens(tipo)}>{tipo==='enviados'?'Enviadas':'Entregues'}</button>)}</div></header>

@@ -40,3 +40,39 @@ Criar futuramente uma leitura dedicada, por exemplo ouro.vw_whatsapp_disparo_cam
 Indicadores por evento devem agregar campanhas únicas. A evolucão de contadores cumulativos da mesma campanha não é um novo disparo. Se a fonte só informar totais cumulativos, não distribuí-los em dias fictícios. Não multiplicar custo diário por um join de várias campanhas na mesma conta/dia. Validar a soma de campanhas, cobertura e saldo sem atribuição independentemente do custo total da conta.
 
 Referências: https://developers.rdstation.com/reference/conversas-v2-list-v1-campaigns e https://developers.rdstation.com/reference/conversas-v2-get-v1-campaign-by-id.
+
+## Prévia somente de campanhas — 27/11/2026 (não publicada)
+
+`VITE_PREVIA_WHATSAPP_CAMPANHAS=true` seleciona a nova tela somente em localhost/127.0.0.1. A rota autenticada `/api/previa-whatsapp-campanhas/v1/resumo` lê uma fotografia privada indicada por `WESCALE_WHATSAPP_CAMPANHAS_SNAPSHOT`. Ausência da fotografia é erro de fonte, nunca retorno vazio/zero. O gateway e a página de produção continuam inalterados.
+
+Na prévia v3, as métricas vêm da **ouro**; RD Conversas no navegador serve somente para confirmar identificação. Testes têm custo e entram no total de campanhas, com subtotal e lista separados. Mensagens de rotina e modelos sem vínculo não entram como campanhas. Contadores cumulativos são substituídos pela última observação por conta/ID; produtos de medição sobrepostos nunca são somados.
+
+`campanhas.py` prepara a leitura direta de `ouro.vw_whatsapp_template_dia` e a marca por `ouro.vw_whatsapp_custo_rd`. Não lê fichas do navegador. A ouro consultada ainda não expõe conta/ID de campanha RD e o vínculo com modelo/data. Portanto o adaptador **não transforma modelos em campanhas**: deixa as medições em pendências e o catálogo incompleto. A tela e o contrato estão preparados; preenchimento integral e QA com métricas reais de campanhas ainda dependem dessa relação na ouro. Não importar o inventário de confirmação como fonte alternativa.
+
+Na confirmação da interface, 156 opções e 156 fichas/IDs distintos foram lidos, incluindo 31 nomes com teste. Há 37 fichas com envio/conclusão em novembro, sete com teste no nome. O nome sozinho não classifica os demais automaticamente como não testes. “Envio concluído em” não comprova o início do disparo. Evidências privadas agregadas em `outputs/audits/whatsapp-campanhas-20261127.local/`; sem destinatários. O inventário do RD permanece separado dos dados da prévia.
+
+### Leitura paginada de modelos em 14/12/2026
+
+    export WESCALE_WHATSAPP_CAMPANHAS_SNAPSHOT="$HOME/.cache/wescale/previa-whatsapp/campanhas-20261101-20261214.json"
+    python3 -B server/whatsapp_previa/campanhas.py 2026-11-01 2026-12-14 --destino "$WESCALE_WHATSAPP_CAMPANHAS_SNAPSHOT"
+
+O preparo lê até 1.500 linhas por página, em ordem de dia UTC, conta, modelo e produto. Confere o total calculado antes do limite e a última observação entre páginas. Páginas incompletas, chaves repetidas e JSON inválido interrompem a geração antes da troca da fotografia.
+
+A lista de pendências usa os dias do filtro. Os cliques observados somam links e respostas rápidas, excluindo a repetição de cliques únicos. Produtos sobrepostos devem concordar por tipo de botão. Dias sem medição confiável permanecem sem valor e a tabela informa a cobertura parcial. Envios e entregas com divergência ficam indisponíveis no recorte afetado. Os cartões continuam exclusivos de campanhas identificadas.
+
+### Interações por modelo em 15/12/2026
+
+Use o mesmo comando com a nova data final e um novo arquivo. A prévia resolve os nomes pelo histórico de catálogos da ouro desde o início da janela, por conta e ID. Nomes ambíguos mantêm o ID. Os subtotais de links e respostas rápidas indicam a cobertura em dias por modelo e conta. Não representam pessoas únicas. A tela não recebe telefones ou relatórios individuais.
+
+Para atribuir um clique ao disparo, a ouro precisa relacionar a conta, campanha, modelo, mensagem e data efetiva. Separar o total de cliques por contato de um histórico de eventos. Quando a fonte só oferece o total cumulativo por contato e campanha, usar a última leitura dessa chave, sem inventar horário de clique. Restringir a identificação individual a um fluxo autorizado separado da página agregada.
+
+### Disparos de WhatsApp · alternativa local RD por ID conhecido · 16/12/2026
+
+A prévia de validação da API v4 fica separada do contrato v3 da ouro. Nunca misturar as duas bases. A flag de campanhas exige localhost e o servidor só seleciona o RD quando ambas as variáveis privadas de inventário e relatórios estão definidas. O gateway de produção continua na ouro. Não publicar o cache, o inventário ou contatos. Não ligar os endpoints de contatos em produção sem autorização específica.
+
+- Inventário externo por conta, lista JSON de pares id e nome obtida na consulta de campanhas. A coleta limita a rede ao host oficial e aos dois GETs de relatório por ID e cadastro por telefone. O token RD_CONVERSAS_TOKEN pertence apenas ao processo de coleta. Preservar perfis, pastas e IDs separados por conta. A API de lista e detalhe v1 retornou 403.
+- Rodar `python3 -B server/whatsapp_previa/relatorios_rd.py "$WESCALE_RD_INVENTARIO" --pasta "$WESCALE_RD_RELATORIOS"`. Usar uma pasta privada nova por coleta fora de Git e da pasta servida. Usar --retomar só para continuar a mesma leitura, sem atualizar registros já coletados.
+- Totais e complementação opcional dos e-mails via `python3 -B server/whatsapp_previa/disparos.py "$WESCALE_RD_INVENTARIO" --pasta "$WESCALE_RD_RELATORIOS" --emails`. Sem --emails, apenas sumariza os arquivos. E-mail só com ID e telefone idênticos. Renovar com nova pasta para refletir cliques e alterações de status.
+- Compilar com VITE_PREVIA_WHATSAPP_CAMPANHAS=true. Iniciar `python3 -B server/marketing_mensal_previa/preview.py` com as duas variáveis de caminhos acima e WESCALE_PREVIA_DIST apontando para a saída do build. WESCALE_RD_OPERADOR no servidor identifica um único e-mail confirmado com acesso total para o detalhe nominal. Sem operador, contato bloqueado. A rota de resumo nunca envia cadastros. A consulta individual e o CSV exigem seleção de disparos. Dados protegidos devem permanecer no ambiente restrito. Não usar o relatório como autorização para contato.
+- A base é a quantidade de registros processados no relatório v4. Enviadas somam sent, delivered e read. Entregues somam delivered e read. Falhas ficam à parte mesmo quando têm ID de mensagem. Custo estimado = enviadas × R$ 0,45, incluindo testes. Não representa a fatura do RD. Taxas de envio, entrega e leitura dividem por base, enviadas e entregues, respectivamente. CTR usa registros entregues com clique em URL sobre entregues. Cliques totais incluem ocorrências com status divergente. Avaliar separadamente respostas sem URL.
+- Data de processamento em Brasília, sem inferir hora do clique. Relatórios sem data ou com mais de um dia vão para pendências para evitar atribuição arbitrária. Nome de campanha orienta marca, tema e identificação de testes e aprovações. Classificação provisória até o vínculo oficial. A revisão retém cliques sem entrega, telefones incompletos e telefones que também clicaram em teste. O CSV deduplica por telefone dentro da seleção e mantém o nome do contato informado na campanha elegível mais recente. Quando faltam ID ou telefone coincidentes, o e-mail fica em branco. O total de cliques e a quantidade de registros por campanha precisam coincidir com os do resumo antes de exibir a lista. Revalidar permissões, bloqueios e descadastros antes de qualquer reuso.

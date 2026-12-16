@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT.parent / 'outubro_ouro'))
 from perfil import consulta_perfil, linha_negocio
 sys.path.insert(0, str(ROOT.parent / 'whatsapp_ouro'))
 from acesso import pode_ler_gastos
+sys.path.insert(0, str(ROOT.parent / 'whatsapp_previa'))
+from disparos import resumo_rd, contatos_rd, operador
 
 HOST = 'https://dashboard.srv1816822.hstgr.cloud'
 LOCAL = 'http://127.0.0.1:4173'
@@ -97,7 +99,7 @@ def monthly(dataset, start, end, publication):
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):
-        super().__init__(*args,directory='dist',**kwargs)
+        super().__init__(*args,directory=os.getenv('WESCALE_PREVIA_DIST','dist'),**kwargs)
 
     def log_message(self,*args):
         pass
@@ -134,7 +136,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get('Content-Length',0))
-            if not 0 < size <= 4096:
+            contatos = self.path == '/api/previa-whatsapp-campanhas/v1/contatos'
+            if not 0 < size <= (6144 if contatos else 4096):
                 return self.send_error(413)
             raw = self.rfile.read(size)
             token = self.headers.get('Authorization','')
@@ -144,11 +147,14 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path in OLD:
                 with urlopen(Request(HOST+self.path,data=raw,headers=headers),timeout=65) as response:
                     return self.reply(response.status,json.load(response))
-            whatsapp = self.path == '/api/previa-whatsapp/v1/resumo'
+            campanhas = self.path == '/api/previa-whatsapp-campanhas/v1/resumo'
+            whatsapp = contatos or campanhas or self.path == '/api/previa-whatsapp/v1/resumo'
             if not whatsapp and self.path != '/api/previa-mensal/v1/read':
                 return self.send_error(404)
             b = json.loads(raw)
-            if whatsapp and b != {}:
+            if contatos and (not isinstance(b,dict) or set(b)!={'ids'}):
+                return self.send_error(400)
+            if whatsapp and not contatos and b != {}:
                 return self.send_error(400)
             if not whatsapp and (set(b) != {'route','dataset','periodo'} or b['route'] not in ROUTES or b['dataset'] not in ('media','leads')):
                 return self.send_error(400)
@@ -159,7 +165,29 @@ class Handler(SimpleHTTPRequestHandler):
             if whatsapp:
                 if not pode_ler_gastos(access):
                     return self.send_error(403)
-                snapshot = Path(os.getenv('WESCALE_WHATSAPP_SNAPSHOT', Path.home()/'.cache/wescale/previa-whatsapp/resumo.json'))
+                pasta=os.getenv('WESCALE_RD_RELATORIOS')
+                inventario=os.getenv('WESCALE_RD_INVENTARIO')
+                if contatos:
+                    email=os.getenv('WESCALE_RD_OPERADOR')
+                    if not (email and pasta and inventario and access.get('acesso_total') is True):
+                        return self.reply(403,{'code':'restricted'})
+                    user=Request('https://jmuluoksnlqrvzbcltim.supabase.co/auth/v1/user',
+                                 headers={**headers,'apikey':self.server.public_key})
+                    with urlopen(user,timeout=10) as response:
+                        if not operador(access,json.load(response),email):
+                            return self.reply(403,{'code':'restricted'})
+                    return self.reply(200,contatos_rd(inventario,Path(pasta),b['ids']))
+                if campanhas and pasta and inventario:
+                    return self.reply(200,resumo_rd(inventario,Path(pasta)))
+                if campanhas:
+                    # Fotografia exclusiva da prévia. Não reutilizar consumo de contas
+                    # como campanha nem aceitar um caminho vindo do navegador.
+                    location = os.getenv('WESCALE_WHATSAPP_CAMPANHAS_SNAPSHOT')
+                    if not location:
+                        return self.reply(503,{'code':'campaign_snapshot_missing'})
+                    snapshot = Path(location)
+                else:
+                    snapshot = Path(os.getenv('WESCALE_WHATSAPP_SNAPSHOT', Path.home()/'.cache/wescale/previa-whatsapp/resumo.json'))
                 return self.reply(200,json.loads(snapshot.read_text()))
             if not all(access.get(k) is True for k in ('ativo','registrado','acesso_total')):
                 return self.send_error(403)

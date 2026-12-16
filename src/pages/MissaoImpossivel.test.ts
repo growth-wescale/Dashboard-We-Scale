@@ -6,12 +6,11 @@ const mocks = vi.hoisted(() => ({ acesso: true, hook: vi.fn() }))
 vi.mock('@/contexts/AcessoContext', () => ({ useAcesso: () => ({ pode: () => mocks.acesso, carregando: false }) }))
 vi.mock('@/hooks/useMissaoResumo', () => ({ useMissaoResumo: mocks.hook }))
 import { MissaoImpossivel, MissaoPainel } from './MissaoImpossivel'
-import { pacingTrimestre } from '@/lib/missaoMetas'
 
 const dados: DadosMissao = { inbound: { Inpot: { inbound: 36, semOrigem: 0 }, Eletrovias: { inbound: 0, semOrigem: 0 }, 'Lisô Laser': { inbound: 0, semOrigem: 0 } }, hoje: '2026-10-07', atualizadoEm: '2026-10-07T12:00:00Z', vendas: [],
   metas: ['Inpot', 'Eletrovias', 'Lisô Laser'].map(marca => ({ mes_referencia: '2026-10-01', marca, funcao: 'Closer', meta_qtd_vendas: marca === 'Lisô Laser' ? 2 : 3, meta_financeira: null, meta_sql: null, meta_volume_sal: null })), etapas: [], midia: [] }
 describe('Missão: apresentação e isolamento', () => {
-  it('dezembro mostra a verba revisada nos cards e no plano, com a meta anual revista e a trimestral preservada', () => {
+  it('dezembro mostra a verba revisada nos cards e no plano, com apenas a meta anual', () => {
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, hoje: '2026-12-08' } }))
     for (const valor of ['19.567,00', '6.215,00', '1.800,00', '27.582,00', '213.182,00', '91.567,00', '62.215,00', '59.400,00']) {
       expect(html).toContain(valor)
@@ -21,43 +20,37 @@ describe('Missão: apresentação e isolamento', () => {
     }
     for (const meta of [89, 168, 6]) expect(html).toContain(`/ ${meta}</span>`)
     expect(html).toContain('Meta anual · 2026')
-    expect(html).toContain('5.143.364,00')
-    expect(html).toContain('2.068.360,00')
+    expect(html).toContain('4.932.000,00')
+    expect(html).not.toContain('2.068.360,00')
   })
-  it('omite o aviso de contrato sem valor nos dois placares sem alterar receita nem contagem', () => {
+  it('omite o aviso de contrato sem valor no placar anual sem alterar receita nem contagem', () => {
     const venda = { id_lead: 'a', ciclo: 1, marca: 'Inpot', status_atual: 'Ganho', valor_contrato: 1000, quantidade_unidades: 1, data_venda: '2026-10-02' }
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, vendas: [
       venda, { ...venda, id_lead: 'b', valor_contrato: null },
     ] } }))
     const placares = html.match(/<section class="missao-placar"[\s\S]*?<\/section>/g) ?? []
-    expect(placares).toHaveLength(2)
-    for (const placar of placares) {
-      expect(placar).not.toContain('sem valor de contrato')
-      expect(placar).not.toContain('Não acrescentam receita ao total')
-      expect(placar).toContain('2 negócios ganhos')
-      expect(placar).toContain('1.000,00')
-    }
-    expect(placares[0]).toContain('5.142.364,00')
-    expect(placares[1]).toContain('2.067.360,00')
+    expect(placares).toHaveLength(1)
+    const [placar] = placares
+    expect(placar).not.toContain('sem valor de contrato')
+    expect(placar).not.toContain('Não acrescentam receita ao total')
+    expect(placar).toContain('2 negócios ganhos')
+    expect(placar).toContain('1.000,00')
+    expect(placar).toContain('4.931.000,00')
   })
-  it('os dois placares recalculam receita, saldo, atingimento e ganhos com Legacy e sem Partner', () => {
+  it('recalcula receita, saldo, atingimento e ganhos sem Legacy, Club e Partner', () => {
     const venda = { id_lead: 'marca', ciclo: 1, marca: 'Inpot', status_atual: 'Ganho', valor_contrato: 1000, quantidade_unidades: 1, data_venda: '2026-10-02' }
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, vendas: [venda,
+      { ...venda, id_lead: 'outra', marca: 'Viva', valor_contrato: 1000 },
+      { ...venda, id_lead: 'club', marca: 'Odonto Club', valor_contrato: 35880 },
       { ...venda, id_lead: 'legacy', marca: 'Odonto Legacy', valor_contrato: 22000 },
       { ...venda, id_lead: 'partner', marca: 'Scale Partner', valor_contrato: 1997 },
     ] } }))
     const anual = html.match(/<section[^>]*aria-label="Meta anual · 2026"[\s\S]*?<\/section>/)![0]
-    const trimestre = html.match(/<section[^>]*aria-label="Missão · outubro a dezembro"[\s\S]*?<\/section>/)![0]
-    for (const placar of [anual, trimestre]) {
-      expect(placar).toContain('23.000,00')
-      expect(placar).toContain('2 negócios ganhos')
-      expect(placar).toContain('Marcas e Odonto Legacy · todas as origens')
-      expect(placar).not.toContain('24.997,00')
-    }
-    expect(anual).toContain('5.120.364,00')
-    expect(anual).toContain('0,45% atingidos')
-    expect(trimestre).toContain('2.045.360,00')
-    expect(trimestre).toContain('1,11% atingidos')
+    expect(anual).toMatch(/Receita realizada<\/span><strong>R\$\s2\.000,00<\/strong>/)
+    expect(anual).toContain('2 negócios ganhos')
+    expect(anual).toContain('Marcas · todas as origens')
+    expect(anual).toContain('4.930.000,00')
+    expect(anual).toContain('0,04% atingidos')
   })
   it('marca pacing mensal e anual, e CP-MQL usa referência de eficiência', () => {
     const lead: NonNullable<DadosMissao['leads']>[number] = { id: 'a', dia: '2026-10-01', marca: 'Inpot', email: 'teste', telefone: null, dados_extras: { lead_type: 'MQL' }, nome: null, uf: null, cidade: null, utm_source: null, utm_medium: null, utm_campaign: null, formulario: null, row_hash: null, criado_em: '2026-10-01T12:00:00Z' }
@@ -67,28 +60,20 @@ describe('Missão: apresentação e isolamento', () => {
     expect(html).toContain('Traço: 100% de eficiência')
     expect(html).toContain('title="Referência: 76,71%"')
   })
-  it('pacing trimestral inclusivo não rateia receita e limita início/fim', () => {
-    expect(pacingTrimestre('2026-09-30')).toBe(0)
-    expect(pacingTrimestre('2026-10-01')).toBeCloseTo(1 / 92)
-    expect(pacingTrimestre('2026-10-08')).toBeCloseTo(8 / 92)
-    expect(pacingTrimestre('2026-12-31')).toBe(1)
-    expect(pacingTrimestre('2027-01-01')).toBe(1)
-  })
   it('MQL com meta mostra percentual; sem meta mantém barra neutra sem zero fictício', () => {
     const lead: NonNullable<DadosMissao['leads']>[number] = { id: 'a', dia: '2026-10-01', marca: 'Inpot', email: 'teste', telefone: null, dados_extras: { lead_type: 'MQL' }, nome: null, uf: null, cidade: null, utm_source: null, utm_medium: null, utm_campaign: null, formulario: null, row_hash: null, criado_em: '2026-10-01T12:00:00Z' }
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, leads: [lead], metasMql: [{ marca: 'Inpot', valor_meta: 2 }] } }))
     expect(html).toContain('0,59% atingidos')
     expect(html).not.toContain('meta pendente')
-    expect(html).toContain('esperado pelos dias transcorridos do trimestre')
     const pendente = renderToStaticMarkup(createElement(MissaoPainel, { dados: { ...dados, metas: [] } }))
     expect(pendente).toContain('meta pendente')
     expect(pendente).toContain('falta completar a meta de vendas dos Closers deste mês')
     expect(pendente).toContain('/ 164'); expect(pendente).toContain('/ 757'); expect(pendente).toContain('/ 96')
   })
-  it('preserva os dois placares e mostra nove cards mensais sem vendas por marca', () => {
+  it('mostra apenas o placar anual e nove cards mensais sem vendas por marca', () => {
     const html = renderToStaticMarkup(createElement(MissaoPainel, { dados }))
-    expect(html).toContain('Meta anual · 2026'); expect(html).toContain('Missão · outubro a dezembro')
-    expect(html).toContain('5.143.364,00'); expect(html).toContain('2.068.360,00')
+    expect(html).toContain('Meta anual · 2026'); expect(html).not.toContain('Missão · outubro a dezembro')
+    expect(html).toContain('4.932.000,00'); expect(html).not.toContain('2.068.360,00')
     expect(html).not.toContain('Unidades vendidas no mês')
     expect((html.match(/<article/g) ?? []).length).toBe(9)
     expect(html).toContain('MQL e CP-MQL · Inpot')

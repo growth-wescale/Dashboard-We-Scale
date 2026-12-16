@@ -1,6 +1,21 @@
 # Meta 2027 — acompanhamento isolado de metas
 
-## Meta anual com Legacy e Odonto Club — 15/12/2026
+## Meta anual das marcas — decisão final de 15/12/2026
+
+Acompanhamento Meta exibe um único placar de receita para 2026. A meta
+anual volta a R$ 4.932.000 após a retirada dos R$ 211.364 de Legacy.
+O realizado e a contagem de ganhos excluem Odonto Legacy (Odonto Scale),
+Odonto Club, Premium Club e Scale Partner (We Scale). Sai a exceção de
+25/09 em Partner. A venda de 13/11 registrada em Legacy também fica fora.
+O recorte usa a marca da venda e mantém a data em Brasília e um contrato
+por negócio e ciclo.
+
+O quadro de meta trimestral e sua referência de ritmo foram retirados.
+Permanecem o seletor de mês, os indicadores mensais, a tabela das sete
+marcas e o plano de mídia de outubro a dezembro. As consultas, a S&OP e
+os cadastros de metas continuam iguais.
+
+## Histórico superado — inclusão de Legacy e Odonto Club em 15/12/2026
 
 A meta de 2026 passa de R$ 4.932.000 para R$ 5.143.364 com a parcela fixa
 de R$ 211.364 de Legacy (S&OP, agosto a dezembro). O trimestre continua com
@@ -32,7 +47,7 @@ Outubro/novembro preservados; mês sem verba aprovada continua sem projeção.
 Investimento realizado, metas do funil inverso e consultas não são alterados.
 Os rateios 40/40/20 descritos no histórico abaixo foram superados para dezembro.
 
-## Receita de Legacy — 15/12/2026
+## Histórico superado — receita de Legacy em 15/12/2026
 
 Os placares anual e de outubro a dezembro voltam a incluir as vendas ganhas
 de Odonto Legacy, inclusive as registradas como Odonto Scale, em todo o

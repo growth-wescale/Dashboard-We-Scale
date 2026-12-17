@@ -38,6 +38,8 @@ export interface LinhaSemana {
   /** `maduros`: leads da semana que já completaram os 7 dias (a taxa é sobre eles). */
   bot: { n: number; maduros: number; taxa: number | null }
   clara: { n: number; maduros: number; taxa: number | null }
+  /** MQL entre o fim do bot e 15/12 com a conversa aberta pela Clara (versões antigas). */
+  transicao: { n: number; maduros: number; taxa: number | null }
 }
 
 export interface RelatorioClaraDados {
@@ -48,6 +50,8 @@ export interface RelatorioClaraDados {
   dataQuatroSemanas: string
   sql: Diferenca | null
   reuniao: Diferenca | null
+  /** Só na fase oficial: SQL em 7 dias com todos os leads da Clara até hoje (acompanhamento). */
+  acompanhamento: Diferenca | null
   /** null = não mostrar (parcial com menos de 4 semanas amadurecidas). */
   palavra: Palavra | null
   projecao: 'conclui' | 'nao_conclui' | 'nao_esta_a_frente' | null
@@ -62,7 +66,8 @@ export interface RelatorioClaraDados {
   termometro: { antes: number | null; depois: number | null; nAntes: number; nDepois: number }
   /** Eletrovias, só formulário da Meta (canal que não mudou com a LP nova). */
   conferenciaFormulario: Diferenca | null
-  leads: { bot: LeadClara[]; clara: LeadClara[]; foraDepois: LeadClara[] }
+  /** `clara`: leads do veredito; `claraTodos`: todos desde 15/12 (caminho da Clara). */
+  leads: { bot: LeadClara[]; clara: LeadClara[]; claraTodos: LeadClara[]; foraDepois: LeadClara[] }
 }
 
 const DIA_MS = 86_400_000
@@ -140,11 +145,16 @@ export function montarRelatorioClara(input: {
   const { rows, eventos, clara, hoje } = input
   const leads = classificarLeads({ rows, eventos, clara, cortes: CORTES_CLARA, hoje })
   const fase: 'parcial' | 'oficial' = hoje >= DATA_DECISAO ? 'oficial' : 'parcial'
+  // Depois de 16/02 o veredito fica congelado: as réguas amadurecem como se hoje fosse 16/02.
+  const hojeVeredito = fase === 'oficial' ? DATA_DECISAO : hoje
+  const leadsVeredito = fase === 'oficial'
+    ? classificarLeads({ rows, eventos, clara, cortes: CORTES_CLARA, hoje: hojeVeredito })
+    : leads
 
-  const bot = leads.filter(l => l.grupo === 'bot')
+  const bot = leadsVeredito.filter(l => l.grupo === 'bot')
   const claraTodos = leads.filter(l => l.grupo === 'clara')
   const claraVeredito = fase === 'oficial'
-    ? claraTodos.filter(l => l.mqlDia >= JANELA_DECISAO.de && l.mqlDia <= JANELA_DECISAO.ate)
+    ? leadsVeredito.filter(l => l.grupo === 'clara' && l.mqlDia >= JANELA_DECISAO.de && l.mqlDia <= JANELA_DECISAO.ate)
     : claraTodos
 
   const fiSql = fiPorMarca(bot, 'sql7')
@@ -154,12 +164,12 @@ export function montarRelatorioClara(input: {
   const reuniao = diferencaAjustada(estratos(bot, claraVeredito, 'diag21', fiDiag))
 
   const semanasAmadurecidas = new Set(
-    claraVeredito.map(l => semanaDe(l.mqlDia)).filter(s => somarDias(s, 13) < hoje),
+    claraVeredito.map(l => semanaDe(l.mqlDia)).filter(s => somarDias(s, 13) < hojeVeredito),
   ).size
   const palavra = fase === 'parcial' && semanasAmadurecidas < MIN_SEMANAS ? null : palavraDe(sql, reuniao)
 
   let projecao: RelatorioClaraDados['projecao'] = null
-  if (fase === 'parcial' && sql) {
+  if (fase === 'parcial' && sql && semanasAmadurecidas >= MIN_SEMANAS) {
     if (sql.diferenca <= 0) projecao = 'nao_esta_a_frente'
     else {
       const totalJanela = diasEntre(JANELA_DECISAO.de, JANELA_DECISAO.ate) + 1
@@ -172,34 +182,43 @@ export function montarRelatorioClara(input: {
   }
 
   const comSql = (ls: LeadClara[]) => ls.filter(l => l.sql7 === true)
-  const noShowTaxa = (ls: LeadClara[]) => { const s = comSql(ls); return s.length ? s.filter(l => l.noShow).length / s.length : null }
+  // No-show só com os 21 dias completos: a reunião do lead recente ainda não aconteceu.
+  const noShowTaxa = (ls: LeadClara[]) => {
+    const s = comSql(ls).filter(l => l.diag21 !== null)
+    return s.length ? s.filter(l => l.noShow).length / s.length : null
+  }
   const diasSql = (ls: LeadClara[]) => mediana(comSql(ls).map(l => diasEntre(l.mqlDia, l.sqlDia!)))
 
   const porMarca: LinhaMarca[] = CORTES_CLARA.map(c => {
     const b = bot.filter(l => l.marca === c.marca)
     const k = claraVeredito.filter(l => l.marca === c.marca)
     const taxaBot = taxa(b, 'sql7')
-    const taxaClara = taxa(k, 'sql7')
     const nClara = k.filter(l => l.sql7 !== null).length
+    const poucoDado = nClara < MIN_LEADS_MARCA
+    // Com pouco dado, a taxa da Clara na marca é ruído: não mostra.
+    const taxaClara = poucoDado ? null : taxa(k, 'sql7')
     return {
       marca: c.marca, fimBot: c.fimBot,
       nBot: b.filter(l => l.sql7 !== null).length, nClara, taxaBot, taxaClara,
       diferenca: taxaBot !== null && taxaClara !== null ? taxaClara - taxaBot : null,
-      poucoDado: nClara < MIN_LEADS_MARCA,
+      poucoDado,
     }
   })
 
   const semanal: LinhaSemana[] = []
-  const todosGrupo = [...bot, ...claraTodos]
+  const botLinha = leads.filter(l => l.grupo === 'bot')
+  const transicaoClara = leads.filter(l => l.motivoFora === 'transicao' && l.abertoPor === 'clara')
+  const todosGrupo = [...botLinha, ...claraTodos, ...transicaoClara]
   if (todosGrupo.length) {
     const primeira = semanaDe(todosGrupo.reduce((m, l) => (l.mqlDia < m ? l.mqlDia : m), todosGrupo[0].mqlDia))
     for (let s = primeira; s <= semanaDe(hoje); s = somarDias(s, 7)) {
       const daSemana = (ls: LeadClara[]) => ls.filter(l => semanaDe(l.mqlDia) === s)
-      const b = daSemana(bot), k = daSemana(claraTodos)
+      const b = daSemana(botLinha), k = daSemana(claraTodos), t = daSemana(transicaoClara)
       semanal.push({
         semana: s, amadurecida: somarDias(s, 13) < hoje,
         bot: { n: b.length, maduros: b.filter(l => l.sql7 !== null).length, taxa: taxa(b, 'sql7') },
         clara: { n: k.length, maduros: k.filter(l => l.sql7 !== null).length, taxa: taxa(k, 'sql7') },
+        transicao: { n: t.length, maduros: t.filter(l => l.sql7 !== null).length, taxa: taxa(t, 'sql7') },
       })
     }
   }
@@ -230,6 +249,9 @@ export function montarRelatorioClara(input: {
     dataQuatroSemanas: somarDias(semanaDe(JANELA_DECISAO.de), 35),
     sql,
     reuniao,
+    acompanhamento: fase === 'oficial'
+      ? diferencaAjustada(estratos(leads.filter(l => l.grupo === 'bot'), claraTodos, 'sql7', fiPorMarca(leads.filter(l => l.grupo === 'bot'), 'sql7')))
+      : null,
     palavra,
     projecao,
     reguas: {
@@ -264,6 +286,45 @@ export function montarRelatorioClara(input: {
       nAntes: termoAntes.filter(l => l.sql7 !== null).length, nDepois: termoDepois.filter(l => l.sql7 !== null).length,
     },
     conferenciaFormulario: diferencaAjustada(estratos(bot.filter(ehFormEletrovias), claraVeredito.filter(ehFormEletrovias), 'sql7', fiSql)),
-    leads: { bot, clara: claraVeredito, foraDepois },
+    leads: { bot, clara: claraVeredito, claraTodos, foraDepois },
+  }
+}
+
+const FRASE_PARCIAL: Record<Palavra, string> = {
+  melhor: 'a Clara aparece melhor que o bot',
+  pior: 'a Clara aparece pior que o bot',
+  atencao: 'a Clara agenda mais, mas com menos reunião realizada',
+  nao_da_para_dizer: 'ainda não dá para separar a Clara do bot',
+}
+
+const TITULO_OFICIAL: Record<Palavra, { titulo: string; classe: 'bom' | 'ruim' | 'aviso' | 'neutro' }> = {
+  melhor: { titulo: 'A Clara está melhor que o bot', classe: 'bom' },
+  pior: { titulo: 'A Clara está pior que o bot', classe: 'ruim' },
+  atencao: { titulo: 'Atenção: mais SQL, mas menos reunião realizada', classe: 'aviso' },
+  nao_da_para_dizer: { titulo: 'Não deu para dizer que a Clara é melhor', classe: 'neutro' },
+}
+
+/**
+ * Manchete do cartão do veredito. Antes de 16/02 a leitura é sempre "parcial", sem cor:
+ * olhar todo dia e decidir no primeiro "melhor" é o erro que a data marcada evita.
+ */
+export function textoVeredito(d: RelatorioClaraDados): { titulo: string; linha: string | null; classe: 'bom' | 'ruim' | 'aviso' | 'neutro' } {
+  const dia = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+  if (d.fase === 'oficial') {
+    const t = TITULO_OFICIAL[d.palavra ?? 'nao_da_para_dizer']
+    return { titulo: t.titulo, linha: null, classe: t.classe }
+  }
+  if (d.palavra === null) {
+    return {
+      titulo: 'Ainda não dá para dizer',
+      linha: `${d.semanasAmadurecidas} de ${MIN_SEMANAS} semanas da Clara fechadas (a ${MIN_SEMANAS}ª fecha em ${dia(d.dataQuatroSemanas)}).`,
+      classe: 'neutro',
+    }
+  }
+  const frase = FRASE_PARCIAL[d.palavra]
+  return {
+    titulo: 'Leitura parcial',
+    linha: `Hoje, ${frase}. A decisão é em ${dia(DATA_DECISAO)}.`,
+    classe: 'neutro',
   }
 }

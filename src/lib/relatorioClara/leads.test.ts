@@ -44,6 +44,8 @@ describe('canalEntrada', () => {
     expect(canalEntrada('ig', 'pago')).toBe('Meta · anúncio')
     expect(canalEntrada('google', 'm')).toBe('Google')
     expect(canalEntrada(null, null)).toBe('Outros')
+    expect(canalEntrada('audience_network', 'x')).toBe('Meta · anúncio')
+    expect(canalEntrada('an', null)).toBe('Meta · anúncio')
   })
 })
 
@@ -70,7 +72,7 @@ describe('classificarLeads: grupos', () => {
       vista(b, { aberto_por: 'clara', criado_em: '2026-12-16T15:00:00Z', aberto_em: '2026-12-16T15:01:00Z' }),
     ])
     expect(res.find(l => l.row === a)).toMatchObject({ grupo: 'fora', motivoFora: 'abertura_tardia' })
-    expect(res.find(l => l.row === b)).toMatchObject({ grupo: 'clara', motivoFora: null })
+    expect(res.find(l => l.row === b)).toMatchObject({ grupo: 'clara', motivoFora: null, abertoPor: 'clara' })
   })
 
   it('entre o fim do bot e 15/12 é transição', () => {

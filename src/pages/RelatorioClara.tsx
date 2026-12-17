@@ -12,7 +12,7 @@ import { useFunilVendas } from '@/hooks/useFunilVendas'
 import { useFunilEventos } from '@/hooks/useFunilEventos'
 import { useClaraLeads } from '@/hooks/useClaraLeads'
 import { todayLocal } from '@/lib/dateUtils'
-import { montarRelatorioClara, type LinhaSemana, type Palavra, type RelatorioClaraDados } from '@/lib/relatorioClara/montar'
+import { montarRelatorioClara, textoVeredito, type LinhaSemana, type RelatorioClaraDados } from '@/lib/relatorioClara/montar'
 import type { Diferenca } from '@/lib/relatorioClara/estatistica'
 import type { LeadClara } from '@/lib/relatorioClara/leads'
 import { CORTE_TERMOMETRO, DATA_DECISAO, DIAS_REUNIAO, DIAS_SQL, HORAS_ABERTURA, JANELA_DECISAO, MIN_LEADS_MARCA, MIN_SEMANAS } from '@/constants/claraCortes'
@@ -39,13 +39,6 @@ const fmtDias = (d: number | null) =>
 function agoraLegivel(): string {
   const d = new Date()
   return `${fmtDia(todayLocal())}, ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`
-}
-
-const PALAVRA: Record<Palavra, { texto: string; classe: string }> = {
-  melhor: { texto: 'A Clara está melhor que o bot', classe: 'bom' },
-  pior: { texto: 'A Clara está pior que o bot', classe: 'ruim' },
-  atencao: { texto: 'Atenção: mais SQL, mas menos reunião realizada', classe: 'aviso' },
-  nao_da_para_dizer: { texto: 'Ainda não dá para dizer', classe: 'neutro' },
 }
 
 interface Lista { titulo: string; subtitulo: string; leads: LeadClara[] }
@@ -140,21 +133,18 @@ function Relatorio({ d, foto, abrir }: { d: RelatorioClaraDados; foto: string; a
 
 function Veredito({ d, abrir, maduros }: { d: RelatorioClaraDados; abrir: Abrir; maduros: (ls: LeadClara[]) => LeadClara[] }) {
   const s = d.sql
-  const palavra = d.palavra ? PALAVRA[d.palavra] : null
+  const t = textoVeredito(d)
   const leadsClara = maduros(d.leads.clara)
   const leadsBot = maduros(d.leads.bot)
   return (
-    <section className={`veredito ${palavra?.classe ?? 'neutro'}`}>
+    <section className={`veredito ${t.classe}`}>
       <span className="fase">
         {d.fase === 'oficial'
           ? `Veredito oficial · MQL da Clara de ${fmtDia(JANELA_DECISAO.de)} a ${fmtDiaAno(JANELA_DECISAO.ate)}`
           : `Parcial · faltam ${fmtInt(d.diasParaDecisao)} ${d.diasParaDecisao === 1 ? 'dia' : 'dias'} para a decisão (${fmtDia(DATA_DECISAO)})`}
       </span>
-      <h2>
-        {palavra
-          ? palavra.texto
-          : `Ainda não dá para dizer: ${d.semanasAmadurecidas} de ${MIN_SEMANAS} semanas da Clara fechadas (a 4ª fecha em ${fmtDia(d.dataQuatroSemanas)})`}
-      </h2>
+      <h2>{t.titulo}</h2>
+      {t.linha && <p className="linha">{t.linha}</p>}
       {s ? (
         <>
           <p className="taxas">
@@ -172,6 +162,11 @@ function Veredito({ d, abrir, maduros }: { d: RelatorioClaraDados; abrir: Abrir;
               {d.projecao === 'conclui' && `No ritmo atual de leads, mantida a diferença, dá para concluir em ${fmtDia(DATA_DECISAO)}.`}
               {d.projecao === 'nao_conclui' && `No ritmo atual de leads, mesmo mantida a diferença, nem em ${fmtDia(DATA_DECISAO)} vai dar para afirmar.`}
               {d.projecao === 'nao_esta_a_frente' && 'A Clara ainda não está à frente do bot.'}
+            </p>
+          )}
+          {d.acompanhamento && (
+            <p className="note">
+              Acompanhamento (todos os leads da Clara até hoje, fora da decisão): Clara {fmtPct(d.acompanhamento.taxaClara)} × bot {fmtPct(d.acompanhamento.taxaBot)} ({fmtPontos(d.acompanhamento.diferenca)} pontos).
             </p>
           )}
           {s.semComparacao.leadsClara > 0 && (
@@ -255,12 +250,12 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
   if (semanas.length < 2) return null
   const W = 820, H = 240, P = { l: 44, r: 30, t: 14, b: 34 }
   /** Taxa da semana, ou null com poucos leads amadurecidos (ruído). */
-  const tx = (s: LinhaSemana, lado: 'bot' | 'clara') => (s[lado].maduros >= MIN_LEADS_SEMANA ? s[lado].taxa : null)
-  const max = Math.max(0.05, ...semanas.flatMap(s => [tx(s, 'bot') ?? 0, tx(s, 'clara') ?? 0])) * 1.15
+  const tx = (s: LinhaSemana, lado: Lado) => (s[lado].maduros >= MIN_LEADS_SEMANA ? s[lado].taxa : null)
+  const max = Math.max(0.05, ...semanas.flatMap(s => [tx(s, 'bot') ?? 0, tx(s, 'clara') ?? 0, tx(s, 'transicao') ?? 0])) * 1.15
   const x = (i: number) => P.l + (i * (W - P.l - P.r)) / (semanas.length - 1)
   const y = (t: number) => H - P.b - (t / max) * (H - P.t - P.b)
   const idx = new Map(semanas.map((s, i) => [s.semana, i]))
-  const trechos = (lado: 'bot' | 'clara', maduro: boolean) => {
+  const trechos = (lado: Lado, maduro: boolean) => {
     const segs: string[] = []
     let atual: string[] = []
     semanas.forEach((s, i) => {
@@ -274,14 +269,14 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
   }
   const ticks = [0, max / 2, max].map(t => Math.round(t * 100))
   const rotulos = semanas.filter((_, i) => i % Math.ceil(semanas.length / 8) === 0)
-  const linha = (lado: 'bot' | 'clara', cor: string) => (
-    <>
+  const linha = (lado: Lado, cor: string, opacidade = 1) => (
+    <g opacity={opacidade}>
       {trechos(lado, true).map((p, i) => <polyline key={`m${i}`} points={p} fill="none" stroke={cor} strokeWidth={2.2} />)}
       {trechos(lado, false).map((p, i) => <polyline key={`n${i}`} points={p} fill="none" stroke={cor} strokeWidth={2} strokeDasharray="4 4" />)}
       {semanas.map((s: LinhaSemana, i) => tx(s, lado) !== null
         ? <circle key={i} cx={x(i)} cy={y(tx(s, lado)!)} r={2.6} fill={cor}><title>{`${fmtDia(s.semana)}: ${fmtPct(tx(s, lado))} de ${s[lado].maduros} leads com 7 dias`}</title></circle>
         : null)}
-    </>
+    </g>
   )
   return (
     <section>
@@ -309,6 +304,7 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
             )
           })}
           {linha('bot', 'var(--muted)')}
+          {linha('transicao', 'var(--accent)', 0.4)}
           {linha('clara', 'var(--accent)')}
           {rotulos.map(s => (
             <text key={s.semana} x={x(idx.get(s.semana)!)} y={H - 12} textAnchor="middle" className="eixo">{fmtDia(s.semana)}</text>
@@ -316,13 +312,16 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
         </svg>
         <div className="legend">
           <span><i style={{ background: 'var(--muted)' }} />bot</span>
-          <span><i style={{ background: 'var(--accent)' }} />Clara</span>
+          <span><i style={{ background: 'var(--accent)' }} />Clara (desde 15/12)</span>
+          <span><i style={{ background: 'var(--accent)', opacity: 0.4 }} />Clara antes de 15/12 (transição, fora da conta)</span>
           {d.versoes.map(v => <span key={v.dia}>{fmtDia(v.dia)}: {v.rotulo}</span>)}
         </div>
       </div>
     </section>
   )
 }
+
+type Lado = 'bot' | 'clara' | 'transicao'
 
 /** Segunda-feira da semana (mesma regra de `semanaDe`). */
 function semanaSeg(dia: string): string {
@@ -333,7 +332,7 @@ function semanaSeg(dia: string): string {
 
 function Caminho({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
   const c = d.caminho
-  const todos = d.leads.clara
+  const todos = d.leads.claraTodos
   const handoff = todos.filter(l => l.handoffMotivo)
   const ligacao = todos.filter(l => l.ligacaoIa)
   const sql = todos.filter(l => l.sqlDia !== null)
@@ -459,6 +458,7 @@ const CSS = `
 .rc .veredito.ruim { border-left-color: var(--bad); background: linear-gradient(90deg, var(--bad-soft), var(--surface) 60%); }
 .rc .veredito.aviso { border-left-color: var(--warn); background: linear-gradient(90deg, var(--warn-soft), var(--surface) 60%); }
 .rc .veredito h2 { font-size: clamp(22px, 3.4vw, 28px); }
+.rc .linha { font-size: 17px; font-weight: 500; }
 .rc .fase { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; color: var(--muted); }
 .rc .taxas { font-size: 17px; }
 .rc .taxas b { font-family: var(--mono); font-weight: 500; }

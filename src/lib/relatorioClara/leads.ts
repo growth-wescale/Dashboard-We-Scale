@@ -40,6 +40,8 @@ export interface LeadClara {
   mqlDia: string
   grupo: Grupo
   motivoFora: MotivoFora | null
+  /** Quem abriu a conversa, como na view (antes das regras de grupo). */
+  abertoPor: ClaraLeadRow['aberto_por']
   /** 1º SQL (funil do Closer) do ciclo 1, com dia >= mqlDia. */
   sqlDia: string | null
   /** 1º Diagnóstico do ciclo 1, com dia >= mqlDia. */
@@ -53,7 +55,7 @@ export interface LeadClara {
   ligacaoIa: boolean
 }
 
-const META = new Set(['meta', 'ig', 'fb', 'instagram', 'facebook'])
+const META = new Set(['meta', 'ig', 'fb', 'instagram', 'facebook', 'an', 'audience_network', 'messenger', 'msg', 'threads'])
 
 /** Canal de entrada pelo utm: separa formulário nativo da Meta de anúncio que leva ao site. */
 export function canalEntrada(utmSource: string | null | undefined, utmMedium: string | null | undefined): Canal {
@@ -152,6 +154,7 @@ export function classificarLeads(input: {
       mqlDia,
       grupo,
       motivoFora,
+      abertoPor: aberto,
       sqlDia,
       diagDia,
       sql7: regua(sqlDia, mqlDia, DIAS_SQL, hoje),

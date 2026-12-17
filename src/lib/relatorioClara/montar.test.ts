@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { montarRelatorioClara } from './montar'
+import { montarRelatorioClara, textoVeredito } from './montar'
 import type { ClaraLeadRow } from './leads'
 import { somarDias } from '@/lib/relatorioMarca'
 import type { FunnelRow } from '@/lib/funnelTypes'
@@ -47,6 +47,14 @@ function cenario(taxaClara: number, diagClara = 0.15): Base {
   const b: Base = { rows: [], eventos: [], clara: [] }
   gerar(b, { n: 600, de: '2026-09-07', ate: '2026-11-29', aberto: 'bot', taxaSql: 0.15, taxaDiag: 0.10 })
   gerar(b, { n: 300, de: '2026-12-15', ate: '2027-01-09', aberto: 'clara', taxaSql: taxaClara, taxaDiag: diagClara })
+  return b
+}
+
+/** Clara com leads na janela inteira da decisão (até 08/02). */
+function cenarioJanela(): Base {
+  const b: Base = { rows: [], eventos: [], clara: [] }
+  gerar(b, { n: 600, de: '2026-09-07', ate: '2026-11-29', aberto: 'bot', taxaSql: 0.15, taxaDiag: 0.10 })
+  gerar(b, { n: 560, de: '2026-12-15', ate: '2027-02-08', aberto: 'clara', taxaSql: 0.30, taxaDiag: 0.04 })
   return b
 }
 
@@ -124,5 +132,67 @@ describe('montarRelatorioClara', () => {
     const d = montarRelatorioClara({ ...b, hoje: '2026-12-17' })
     expect(d.caminho.handoff).toBe(3)
     expect(d.caminho.handoffPorMotivo).toEqual([{ motivo: 'Pediu valor', n: 2 }, { motivo: 'erro técnico', n: 1 }])
+  })
+})
+
+describe('revisão final', () => {
+  it('veredito oficial não muda depois de 16/02', () => {
+    const b = cenarioJanela()
+    const em16 = montarRelatorioClara({ ...b, hoje: '2027-02-16' })
+    const depois = montarRelatorioClara({ ...b, hoje: '2027-03-05' })
+    expect(depois.palavra).toBe(em16.palavra)
+    expect(depois.sql).toEqual(em16.sql)
+    expect(depois.reuniao).toEqual(em16.reuniao)
+  })
+
+  it('acompanhamento só na fase oficial, com todos os leads da Clara', () => {
+    const b = cenario(0.30)
+    expect(montarRelatorioClara({ ...b, hoje: '2027-01-20' }).acompanhamento).toBeNull()
+    gerar(b, { n: 1, de: '2027-02-10', ate: '2027-02-10', aberto: 'clara', taxaSql: 1 })
+    const d = montarRelatorioClara({ ...b, hoje: '2027-02-20' })
+    expect(d.acompanhamento!.nClara).toBe(d.sql!.nClara + 1)
+    expect(d.leads.claraTodos).toHaveLength(d.caminho.abertos)
+  })
+
+  it('no-show só com 21 dias completos dos dois lados', () => {
+    const b: Base = { rows: [], eventos: [], clara: [] }
+    gerar(b, { n: 1, de: '2026-12-16', ate: '2026-12-16', aberto: 'clara', taxaSql: 1 })
+    b.rows[0] = { ...b.rows[0], data_no_show: '2026-12-20T15:00:00Z' }
+    expect(montarRelatorioClara({ ...b, hoje: '2026-12-26' }).reguas.noShow.clara).toBeNull()
+    expect(montarRelatorioClara({ ...b, hoje: '2027-01-08' }).reguas.noShow.clara).toBe(1)
+  })
+
+  it('marca com pouco dado não mostra taxa da Clara nem diferença', () => {
+    const b: Base = { rows: [], eventos: [], clara: [] }
+    gerar(b, { n: 200, de: '2026-09-07', ate: '2026-11-29', aberto: 'bot', taxaSql: 0.15 })
+    gerar(b, { n: 10, de: '2026-12-15', ate: '2026-12-20', aberto: 'clara', taxaSql: 1 })
+    const inpot = montarRelatorioClara({ ...b, hoje: '2027-01-20' }).porMarca.find(m => m.marca === 'Inpot')!
+    expect(inpot).toMatchObject({ nClara: 10, poucoDado: true, taxaClara: null, diferenca: null })
+  })
+
+  it('gráfico semanal mostra a transição aberta pela Clara', () => {
+    const b: Base = { rows: [], eventos: [], clara: [] }
+    gerar(b, { n: 2, de: '2026-12-10', ate: '2026-12-10', aberto: 'clara', taxaSql: 0 })
+    const semana = montarRelatorioClara({ ...b, hoje: '2026-12-30' }).semanal.find(s => s.semana === '2026-12-07')!
+    expect(semana.transicao).toMatchObject({ n: 2, maduros: 2, taxa: 0 })
+  })
+
+  it('projeção só depois de 4 semanas fechadas', () => {
+    const b = cenario(0.30)
+    expect(montarRelatorioClara({ ...b, hoje: '2027-01-10' }).projecao).toBeNull()
+    expect(montarRelatorioClara({ ...b, hoje: '2027-01-20' }).projecao).not.toBeNull()
+  })
+
+  it('texto do veredito: parcial nunca vira manchete colorida', () => {
+    const b = cenario(0.30)
+    expect(textoVeredito(montarRelatorioClara({ ...b, hoje: '2027-01-10' }))).toMatchObject({
+      titulo: 'Ainda não dá para dizer', classe: 'neutro',
+    })
+    expect(textoVeredito(montarRelatorioClara({ ...b, hoje: '2027-01-20' }))).toEqual({
+      titulo: 'Leitura parcial', linha: 'Hoje, a Clara aparece melhor que o bot. A decisão é em 16/02.', classe: 'neutro',
+    })
+    expect(textoVeredito(montarRelatorioClara({ ...b, hoje: '2027-02-20' }))).toMatchObject({
+      titulo: 'A Clara está melhor que o bot', classe: 'bom',
+    })
   })
 })

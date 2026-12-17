@@ -118,6 +118,7 @@ RD Station CRM ──webhook──> processar_deal_evento() ──> deal_snapsho
 | `vw_deal_etapa_periodos` | entrada/saída por etapa. **Sem consumidor no dashboard desde 17/09/2026** — o modo Aging deixou de usá-la |
 | `vw_leadtime_stats` | percentis p25/p50/p75/p95 por etapa e marca. Idem: sem consumidor no dashboard |
 | `vw_closer_reunioes` | 1 linha por reunião gravada no MeetRox: tipo (R1–R5 ou sem tipo), Closer no padrão de nome do RD, duração, nota da IA, link da gravação + marca/origem/fonte/SDR do negócio vinculado (via `vw_funil_vendas`). Base do bloco "Reuniões no MeetRox" (Performance › Closer), onde a gravação que é sessão de LIVE conta como R1 (`marcarLives`, no cliente). Ver `docs/sql/2026-10-01-closer-reunioes-meetrox.sql` |
+| `vw_clara_lead` | 1 linha por negócio com disparo de cadência (desde ago/26): quem abriu a conversa no WhatsApp (`clara`, `bot` ou `nenhum`, pelo registro `cadencia.disparos`), se o lead já tinha negócio (mesmo e-mail ou telefone nos 365 dias antes), hand-off e ligação marcada pela Clara (tarefas de `db_tarefas_sdr`). Sem dado pessoal. O navegador lê pela RPC `clara_leads_json()` (JSON único, ~0,65 s). Base do relatório Clara × bot. Ver `docs/sql/2026-12-17-vw-clara-lead.sql` |
 | `vw_reuniao_live` | 1 linha por negócio/ciclo de LIVE (R1 em grupo) com Diagnóstico desde 01/11/2026, ligado à gravação do MeetRox que foi a R1 dele: a **primeira** gravação de Closer com o e-mail do negócio nos convidados, até 14 dias antes do Diagnóstico. Para negócio marcado LIVE, a primeira gravação **em grupo** (convidados de 2+ negócios) vem antes. A gravação só é sessão de LIVE se for a R1 de ≥1 negócio com `tipo_r1 = 'LIVE'` (o título não decide). `call_id` nulo = sem gravação. Base da linha "em N reuniões · M de LIVE". Fora do `dash_*`. Ver `docs/sql/2026-11-24-reuniao-live.sql` |
 | `vw_deal_gravacoes` | 1 linha por (negócio, gravação do MeetRox): só reunião de venda (o conjunto de `vw_closer_reunioes`), ligada pelo vínculo do MeetRox (`coalesce(id_deal, crm_deal_id)`) ou pelo e-mail do negócio nos convidados; `eh_live` = sessão de LIVE em `vw_reuniao_live`. Base da coluna "Gravações" dos pop-ups de deal. Ver `docs/sql/2026-11-24-deal-gravacoes.sql` |
 | `vw_ciclo_autoagendamento` | 1 linha por (negócio, ciclo) em que o lead agendou sozinho a partir de 01/12/2026: `corte_sdr` (instante a partir do qual o SDR perde o crédito), `origem`, `fonte_corte` (`pagina_criou`/`evento`/`sql_sdr`) e `primeira_sql_sdr`. Alimenta `vw_funil_vendas.sdr_sem_credito_desde` e `vw_funil_etapas_v2.credita_sdr`/`sql_conta`. Ver "Autoagendamento" na seção 4 e `docs/sql/2026-12-07-origem-agendamento.sql` |
@@ -674,6 +675,10 @@ src/lib/metaRitmo.ts          ritmo acumulado + meta do dia (usado pelo MetaRitm
 src/lib/performanceRows.ts    agregação por SDR/Closer (aba Performance)
 src/lib/equipe.ts             quem é do time (`nome_cargo_foto.ativo`); o resto vira a linha "Ex-integrantes" nas visões por pessoa
 src/lib/reunioesCloser.ts     reuniões do MeetRox por tipo R1–R5: recorte pelos filtros da barra + agregação por Closer/marca (puro, testado)
+src/constants/claraCortes.ts  datas do relatório Clara × bot: fim do bot por marca, versão de referência (15/12), janela e data da decisão (16/02/2027)
+src/lib/relatorioClara/       relatório Clara × bot (puro, testado): leads.ts (quem entra e em que grupo), estatistica.ts (diferença ajustada por marca × canal + oscilação semanal), montar.ts (o que a página desenha)
+src/hooks/useClaraLeads.ts    lê vw_clara_lead pela RPC clara_leads_json
+src/pages/RelatorioClara.tsx  página /relatorios/clara (guia própria, sem menu, permissão da aba Relatórios)
 src/lib/paginacao.ts          busca paginada em paralelo (count na 1ª página), repete página que falha — exige ORDEM TOTAL na query
 src/lib/cacheConsulta.ts      cache em memória entre abas + dedup de carga em voo (usado por useReunioesCloser/useRepasseTaxas)
 src/lib/aoVivo/colecao.ts      bases ao vivo, parte pura: monta as linhas, aplica mudanças, comparadores de ordem (testado)
@@ -1145,6 +1150,39 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-17 (2) — Relatório Clara × bot na aba Relatórios
+
+Pedido do Junior: decidir se a Clara (IA que abre a conversa no WhatsApp, no lugar do bot) fica.
+Desenho e decisões em `docs/superpowers/specs/2026-12-17-relatorio-clara-vs-bot-design.md` (plano em
+`docs/superpowers/plans/2026-12-17-relatorio-clara-vs-bot.md`). Página `/relatorios/clara` (guia própria,
+mesma permissão de `/relatorios`), cartão "Clara × bot" na aba Relatórios.
+
+**Decisões do Junior:** a Clara só fica se for **claramente melhor**; decisão **uma só para as 6 marcas**
+(Eletrovias, Inpot, Lisô Laser, B2Case, Viva, Oral Unic); só conta a Clara da **versão de 15/12** (v5); veredito
+em **data marcada, 16/02/2027**, com os MQL da Clara de 15/12 a 08/02. Antes disso a tela diz "parcial".
+
+**Regras (chamadas minhas, escritas em "Como ler"):** lead novo = Inbound, ciclo 1, sem outro negócio com o mesmo
+e-mail ou telefone nos 365 dias antes, sem duplicado/teste. Lado do bot: MQL dos 90 dias antes do fim do bot na
+marca (Eletrovias desde a 1ª LIVE, 04/11), conversa aberta pelo bot. Quem abriu vem de `cadencia.disparos`
+(abertura da Clara = disparo "pulado" com motivo da Clara). **Abertura só conta em até 24 h da criação do
+negócio:** em set/26 metade das aberturas do bot saiu 5 a 20 dias depois (cadência entrando no ar) e esses leads
+quase nunca agendavam; de out em diante 98% saem em até 24 h, mediana de 2 min. Régua principal: SQL (funil do
+Closer, com autoagendamento) em até 7 dias; trava: reunião realizada em até 21 dias. Diferença ajustada por marca
+× canal (formulário da Meta, anúncio, Google, outros), faixa de 90% unilateral inflada pela oscilação semanal do
+bot; nenhuma palavra antes de 4 semanas da Clara fechadas (a 4ª fecha em 18/01). Termômetro: Odonto Legacy (sem
+Clara). Conferência: Eletrovias só formulário da Meta (a LP nova entrou junto com a Clara).
+
+**Banco:** view `vw_clara_lead` + RPC `clara_leads_json()` (~0,65 s; paginar recalcularia a view a cada página).
+As tarefas da Clara em `db_tarefas_sdr` vêm com `updated_at_rd` nulo: o filtro usa `prazo`.
+
+**Conferido em 17/12** (SQL sobre `dash_vendas`/`dash_etapas` × página, 6/6 marcas iguais): lado do bot com
+7 dias completos Eletrovias 869 / 14,2%, Inpot 218 / 15,6%, Lisô 150 / 2,7%, B2Case 205 / 7,3%, Viva 105 /
+3,8%, Oral Unic 99 / 4,0%. Clara: 21 leads desde 15/12, nenhum com 7 dias ainda. Visto renderizado com dado real
+numa rota sem login só na cópia de build (removida), em 1440×900 e 375×812.
+
+**Pendente:** as datas de fim do bot por marca saíram do fluxo "Ingresso na Cadência"; quando o Maicon (TI)
+mandar as oficiais, trocar só `fimBot` em `src/constants/claraCortes.ts`.
 
 ### 2026-12-15 (4) — Paula Marinheiro compete na Campanha de Metas sem mexer nas metas (V3 de dezembro)
 

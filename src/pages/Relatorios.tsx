@@ -24,6 +24,7 @@ export function Relatorios() {
 
       <h2 style={tituloSecao}>Relatórios do dashboard</h2>
       <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(min(460px, 100%), 1fr))', marginBottom: 32 }}>
+        <CartaoClara />
         {RELATORIOS_MARCA.map(r => <CartaoRelatorioMarca key={r.slug} r={r} />)}
       </div>
 
@@ -112,6 +113,39 @@ function CartaoRelatorioMarca({ r }: { r: RelatorioMarcaDef }) {
           ))}
         </div>
       </div>
+    </SCard>
+  )
+}
+
+function CartaoClara() {
+  return (
+    <SCard style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18, color: 'var(--ws-text-primary)', lineHeight: 1.25 }}>
+            Clara × bot
+          </h2>
+          <div style={{ fontSize: 12, color: 'var(--ws-text-secondary)', marginTop: 4 }}>
+            Atualizado a cada minuto, com os mesmos dados da Visão Macro
+          </div>
+        </div>
+        <Link
+          to="/relatorios/clara"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0,
+            padding: '8px 14px', borderRadius: 999, fontSize: 13, fontWeight: 500,
+            background: 'var(--brand-accent)', color: '#fff', textDecoration: 'none', whiteSpace: 'nowrap',
+          }}
+        >
+          Abrir <ExternalLink size={14} />
+        </Link>
+      </div>
+      <p style={{ margin: 0, fontSize: 13, color: 'var(--ws-text-primary)', lineHeight: 1.5 }}>
+        Compara a Clara (IA que abre a conversa no WhatsApp) com o bot que fazia isso antes: quantos leads novos
+        viram SQL em 7 dias, marca a marca e semana a semana. Decide se a Clara fica: veredito oficial em 16/02/2027.
+      </p>
     </SCard>
   )
 }

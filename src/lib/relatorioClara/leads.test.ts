@@ -62,6 +62,17 @@ describe('classificarLeads: grupos', () => {
     expect(res.find(l => l.row === c)).toMatchObject({ grupo: 'fora', motivoFora: 'sem_abertura' })
   })
 
+  it('abertura mais de 24 h depois da criação não conta como bot nem Clara', () => {
+    const a = linha({ data_novo_mql: '2026-11-20T15:00:00Z' })
+    const b = linha({})
+    const res = um([a, b], [
+      vista(a, { aberto_por: 'bot', criado_em: '2026-11-20T15:00:00Z', aberto_em: '2026-11-21T15:30:00Z' }),
+      vista(b, { aberto_por: 'clara', criado_em: '2026-12-16T15:00:00Z', aberto_em: '2026-12-16T15:01:00Z' }),
+    ])
+    expect(res.find(l => l.row === a)).toMatchObject({ grupo: 'fora', motivoFora: 'abertura_tardia' })
+    expect(res.find(l => l.row === b)).toMatchObject({ grupo: 'clara', motivoFora: null })
+  })
+
   it('entre o fim do bot e 15/12 é transição', () => {
     const r = linha({ marca: 'Eletrovias', data_novo_mql: '2026-12-05T15:00:00Z' })
     expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'fora', motivoFora: 'transicao' })

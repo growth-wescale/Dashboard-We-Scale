@@ -15,12 +15,14 @@ import { todayLocal } from '@/lib/dateUtils'
 import { montarRelatorioClara, type LinhaSemana, type Palavra, type RelatorioClaraDados } from '@/lib/relatorioClara/montar'
 import type { Diferenca } from '@/lib/relatorioClara/estatistica'
 import type { LeadClara } from '@/lib/relatorioClara/leads'
-import { CORTE_TERMOMETRO, DATA_DECISAO, DIAS_REUNIAO, DIAS_SQL, JANELA_DECISAO, MIN_LEADS_MARCA, MIN_SEMANAS } from '@/constants/claraCortes'
+import { CORTE_TERMOMETRO, DATA_DECISAO, DIAS_REUNIAO, DIAS_SQL, HORAS_ABERTURA, JANELA_DECISAO, MIN_LEADS_MARCA, MIN_SEMANAS } from '@/constants/claraCortes'
 import { SimpleDealsDrawer } from '@/components/ui/SimpleDealsDrawer'
 import type { FunnelRow } from '@/lib/funnelTypes'
 
 const FONTES = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap'
 const COR_CLARA = '#1d6fa5'
+/** No gráfico semanal, menos que isso é ruído. */
+const MIN_LEADS_SEMANA = 20
 
 const fmtInt = (n: number) => n.toLocaleString('pt-BR')
 const fmtPct = (p: number | null) =>
@@ -77,6 +79,7 @@ export function RelatorioClara() {
   const abrir = (titulo: string, subtitulo: string, leads: LeadClara[]) => setLista({ titulo, subtitulo, leads })
 
   return (
+    <>
     <div className="rc">
       <style>{CSS}</style>
       <div className="wrap">
@@ -88,6 +91,8 @@ export function RelatorioClara() {
           <Relatorio d={dados} foto={foto} abrir={abrir} />
         )}
       </div>
+    </div>
+      {/* Fora do .rc: a gaveta usa o tema do dashboard, não as cores do relatório. */}
       <SimpleDealsDrawer
         open={lista !== null}
         onClose={() => setLista(null)}
@@ -96,7 +101,7 @@ export function RelatorioClara() {
         deals={(lista?.leads ?? []).map(l => l.row) as FunnelRow[]}
         accent={COR_CLARA}
       />
-    </div>
+    </>
   )
 }
 
@@ -153,7 +158,7 @@ function Veredito({ d, abrir, maduros }: { d: RelatorioClaraDados; abrir: Abrir;
       {s ? (
         <>
           <p className="taxas">
-            SQL em {DIAS_SQL} dias: <b style={{ color: COR_CLARA }}>Clara {fmtPct(s.taxaClara)}</b> × <b>bot {fmtPct(s.taxaBot)}</b>
+            SQL em {DIAS_SQL} dias: <b style={{ color: 'var(--accent)' }}>Clara {fmtPct(s.taxaClara)}</b> × <b>bot {fmtPct(s.taxaBot)}</b>
             {' '}<span className="dif">({fmtPontos(s.diferenca)} pontos)</span>
           </p>
           <p className="sub">
@@ -248,8 +253,10 @@ function PorMarca({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
 function Semanal({ d }: { d: RelatorioClaraDados }) {
   const semanas = d.semanal
   if (semanas.length < 2) return null
-  const W = 820, H = 240, P = { l: 44, r: 12, t: 14, b: 34 }
-  const max = Math.max(0.05, ...semanas.flatMap(s => [s.bot.taxa ?? 0, s.clara.taxa ?? 0])) * 1.15
+  const W = 820, H = 240, P = { l: 44, r: 30, t: 14, b: 34 }
+  /** Taxa da semana, ou null com poucos leads amadurecidos (ruído). */
+  const tx = (s: LinhaSemana, lado: 'bot' | 'clara') => (s[lado].maduros >= MIN_LEADS_SEMANA ? s[lado].taxa : null)
+  const max = Math.max(0.05, ...semanas.flatMap(s => [tx(s, 'bot') ?? 0, tx(s, 'clara') ?? 0])) * 1.15
   const x = (i: number) => P.l + (i * (W - P.l - P.r)) / (semanas.length - 1)
   const y = (t: number) => H - P.b - (t / max) * (H - P.t - P.b)
   const idx = new Map(semanas.map((s, i) => [s.semana, i]))
@@ -257,8 +264,8 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
     const segs: string[] = []
     let atual: string[] = []
     semanas.forEach((s, i) => {
-      const t = s[lado].taxa
-      const ok = t !== null && s[lado].n > 0 && s.amadurecida === maduro
+      const t = tx(s, lado)
+      const ok = t !== null && s.amadurecida === maduro
       if (ok) atual.push(`${x(i).toFixed(1)},${y(t).toFixed(1)}`)
       else if (atual.length) { segs.push(atual.join(' ')); atual = [] }
     })
@@ -271,8 +278,8 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
     <>
       {trechos(lado, true).map((p, i) => <polyline key={`m${i}`} points={p} fill="none" stroke={cor} strokeWidth={2.2} />)}
       {trechos(lado, false).map((p, i) => <polyline key={`n${i}`} points={p} fill="none" stroke={cor} strokeWidth={2} strokeDasharray="4 4" />)}
-      {semanas.map((s: LinhaSemana, i) => s[lado].taxa !== null && s[lado].n > 0
-        ? <circle key={i} cx={x(i)} cy={y(s[lado].taxa!)} r={2.6} fill={cor}><title>{`${fmtDia(s.semana)}: ${fmtPct(s[lado].taxa)} de ${s[lado].n} leads`}</title></circle>
+      {semanas.map((s: LinhaSemana, i) => tx(s, lado) !== null
+        ? <circle key={i} cx={x(i)} cy={y(tx(s, lado)!)} r={2.6} fill={cor}><title>{`${fmtDia(s.semana)}: ${fmtPct(tx(s, lado))} de ${s[lado].maduros} leads com 7 dias`}</title></circle>
         : null)}
     </>
   )
@@ -281,7 +288,7 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
       <div className="sec-head">
         <span className="eyebrow">Semana a semana</span>
         <h2>SQL em {DIAS_SQL} dias, por semana do MQL</h2>
-        <p className="sub">Tracejado: semana que ainda não completou os {DIAS_SQL} dias (o número vai subir). Linhas verticais: versões da Clara.</p>
+        <p className="sub">Tracejado: semana que ainda não completou os {DIAS_SQL} dias (o número vai subir). Linhas verticais: versões da Clara. Semana com menos de {MIN_LEADS_SEMANA} leads com {DIAS_SQL} dias completos fica sem ponto. A linha do bot junta as marcas: a subida de novembro é a Eletrovias entrando na conta (04/11), e ela converte mais que as outras.</p>
       </div>
       <div className="card scroll">
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ minWidth: 560, display: 'block' }} role="img" aria-label="Taxa de SQL em 7 dias por semana, bot e Clara">
@@ -296,20 +303,20 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
             if (i === undefined) return null
             return (
               <g key={v.dia}>
-                <line x1={x(i)} x2={x(i)} y1={P.t} y2={H - P.b} stroke={COR_CLARA} strokeOpacity={0.35} strokeDasharray="2 3" />
+                <line x1={x(i)} x2={x(i)} y1={P.t} y2={H - P.b} stroke="var(--accent)" strokeOpacity={0.35} strokeDasharray="2 3" />
                 <title>{`${fmtDia(v.dia)}: ${v.rotulo}`}</title>
               </g>
             )
           })}
           {linha('bot', 'var(--muted)')}
-          {linha('clara', COR_CLARA)}
+          {linha('clara', 'var(--accent)')}
           {rotulos.map(s => (
             <text key={s.semana} x={x(idx.get(s.semana)!)} y={H - 12} textAnchor="middle" className="eixo">{fmtDia(s.semana)}</text>
           ))}
         </svg>
         <div className="legend">
           <span><i style={{ background: 'var(--muted)' }} />bot</span>
-          <span><i style={{ background: COR_CLARA }} />Clara</span>
+          <span><i style={{ background: 'var(--accent)' }} />Clara</span>
           {d.versoes.map(v => <span key={v.dia}>{fmtDia(v.dia)}: {v.rotulo}</span>)}
         </div>
       </div>
@@ -366,7 +373,8 @@ function Caminho({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
       <p className="note">
         Depois de {fmtDia(JANELA_DECISAO.de)}, não passaram pela Clara (fora do veredito):{' '}
         <Conta n={f.botDepoisDoCorte} leads={fora.filter(l => l.motivoFora === 'bot_depois_do_corte')} titulo="Abertos pelo bot depois do corte" subtitulo="fora do veredito" abrir={abrir} /> abertos pelo bot,{' '}
-        <Conta n={f.semAbertura} leads={fora.filter(l => l.motivoFora === 'sem_abertura')} titulo="Ninguém abriu a conversa" subtitulo="fora do veredito" abrir={abrir} /> sem nenhuma abertura e{' '}
+        <Conta n={f.semAbertura} leads={fora.filter(l => l.motivoFora === 'sem_abertura')} titulo="Ninguém abriu a conversa" subtitulo="fora do veredito" abrir={abrir} /> sem nenhuma abertura,{' '}
+        <Conta n={f.aberturaTardia} leads={fora.filter(l => l.motivoFora === 'abertura_tardia')} titulo="Conversa aberta mais de 24 h depois" subtitulo="fora do veredito" abrir={abrir} /> com a conversa aberta mais de {HORAS_ABERTURA} h depois e{' '}
         <Conta n={f.naoNovo} leads={fora.filter(l => l.motivoFora === 'nao_novo')} titulo="Lead que já tinha negócio" subtitulo="mesmo e-mail ou telefone nos 365 dias anteriores" abrir={abrir} /> que já tinham negócio antes.
         {f.transicao > 0 ? ` ${fmtInt(f.transicao)} leads da transição (entre o fim do bot e ${fmtDia(JANELA_DECISAO.de)}) também ficam fora.` : ''}
       </p>
@@ -389,7 +397,7 @@ function Extras({ d }: { d: RelatorioClaraDados }) {
         <h3>Conferência: Eletrovias só formulário da Meta</h3>
         <p className="sub">A LP nova da Eletrovias entrou junto com a Clara. O formulário nativo da Meta não mudou: se a Clara também ganha aqui, não é só a LP.</p>
         {form
-          ? <p className="taxas">Clara <b style={{ color: COR_CLARA }}>{fmtPct(form.taxaClara)}</b> × bot <b>{fmtPct(form.taxaBot)}</b> <span className="dif">({fmtPontos(form.diferenca)} pontos)</span></p>
+          ? <p className="taxas">Clara <b style={{ color: 'var(--accent)' }}>{fmtPct(form.taxaClara)}</b> × bot <b>{fmtPct(form.taxaBot)}</b> <span className="dif">({fmtPontos(form.diferenca)} pontos)</span></p>
           : <p className="note">Ainda sem lead da Clara amadurecido nesse canal.</p>}
         {form && <p className="note">{fmtInt(form.nClara)} leads da Clara · {fmtInt(form.nBot)} do bot</p>}
       </div>
@@ -403,7 +411,7 @@ function ComoLer() {
       <span>Como ler · regras</span>
       <ul>
         <li>Entra o lead novo: Inbound, 1º negócio, sem outro negócio com o mesmo e-mail ou telefone nos 365 dias antes. Duplicados e testes ficam fora.</li>
-        <li>Bot: MQL de 90 dias antes do fim do bot na marca (Eletrovias desde a 1ª LIVE, 04/11), com a conversa aberta pelo bot. Clara: MQL desde {fmtDiaAno(JANELA_DECISAO.de)} (versão de referência), com a conversa aberta pela Clara. O que fica no meio é transição e não entra.</li>
+        <li>Bot: MQL de 90 dias antes do fim do bot na marca (Eletrovias desde a 1ª LIVE, 04/11), com a conversa aberta pelo bot. Clara: MQL desde {fmtDiaAno(JANELA_DECISAO.de)} (versão de referência), com a conversa aberta pela Clara. O que fica no meio é transição e não entra. Bot e Clara só contam se abriram a conversa em até {HORAS_ABERTURA} h da criação do negócio (em setembro, metade das aberturas do bot saiu dias depois, com a cadência entrando no ar).</li>
         <li>Régua principal: virou SQL (reunião agendada no funil do Closer) em até {DIAS_SQL} dias do MQL. Lead com menos de {DIAS_SQL} dias ainda não conta. Trava: reunião realizada em até {DIAS_REUNIAO} dias.</li>
         <li>A diferença compara marca com marca e canal com canal (formulário da Meta, anúncio, Google, outros), pesando pelos leads da Clara. Assim, mais leads de uma marca que converte mais não vira mérito da Clara.</li>
         <li>“Claramente melhor”: a faixa de confiança (90%, contando o quanto o bot oscilava de uma semana para outra) fica toda acima de zero. Antes de {MIN_SEMANAS} semanas fechadas da Clara, nenhuma palavra.</li>
@@ -428,7 +436,7 @@ const CSS = `
 @media (prefers-color-scheme: dark) {
   .rc {
     --bg: #11161b; --surface: #1a2027; --fg: #eef2f5; --muted: #9aa5b0; --line: #2c343d;
-    --accent-soft: #16304a; --good: #6fcf9b; --good-soft: #17322a; --bad: #f08a80; --bad-soft: #3a1e1c;
+    --accent: #6cb4ea; --accent-soft: #16304a; --good: #6fcf9b; --good-soft: #17322a; --bad: #f08a80; --bad-soft: #3a1e1c;
     --warn: #e3b766; --warn-soft: #3a2f1c; color-scheme: dark;
   }
 }

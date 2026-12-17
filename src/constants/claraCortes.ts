@@ -77,6 +77,12 @@ export const VERSOES_CLARA: readonly { dia: string; rotulo: string }[] = [
   { dia: '2026-12-15', rotulo: 'v5 (referência) + Oral Unic e Viva' },
 ]
 
+/**
+ * Bot ou Clara só contam se abriram a conversa em até 24 h da criação do negócio. Em set/2026
+ * metade das aberturas do bot saiu dias depois (cadência entrando no ar); de out em diante,
+ * 98% em até 24 h, mediana de 2 min.
+ */
+export const HORAS_ABERTURA = 24
 /** Régua principal: MQL que vira SQL em até 7 dias. */
 export const DIAS_SQL = 7
 /** Trava: reunião realizada (Diagnóstico) em até 21 dias. */

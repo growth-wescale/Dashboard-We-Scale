@@ -7,7 +7,7 @@
  * e devolve um lead por negócio, já no grupo bot / Clara / fora.
  */
 
-import { DIAS_REUNIAO, DIAS_SQL, type CorteMarca } from '@/constants/claraCortes'
+import { DIAS_REUNIAO, DIAS_SQL, HORAS_ABERTURA, type CorteMarca } from '@/constants/claraCortes'
 import { DEFAULT_VIEW_MODES, eventsInStage, toWindow, type FunnelEventRow } from '@/lib/metrics'
 import { ehDuplicado, somarDias } from '@/lib/relatorioMarca'
 import { toLocalDate } from '@/lib/dateUtils'
@@ -29,7 +29,8 @@ export interface ClaraLeadRow {
 export type Canal = 'Meta · formulário' | 'Meta · anúncio' | 'Google' | 'Outros'
 
 export type Grupo = 'bot' | 'clara' | 'fora'
-export type MotivoFora = 'nao_novo' | 'transicao' | 'bot_depois_do_corte' | 'sem_abertura' | 'clara_no_antes'
+export type MotivoFora =
+  | 'nao_novo' | 'transicao' | 'bot_depois_do_corte' | 'sem_abertura' | 'clara_no_antes' | 'abertura_tardia'
 
 export interface LeadClara {
   row: FunnelRow
@@ -129,15 +130,17 @@ export function classificarLeads(input: {
     const id = String(r.id_lead)
     const v = vista.get(id)
     const aberto = v?.aberto_por ?? 'nenhum'
+    const tarde = !!v?.aberto_em && !!v.criado_em
+      && Date.parse(v.aberto_em) - Date.parse(v.criado_em) > HORAS_ABERTURA * 3_600_000
 
     let grupo: Grupo = 'fora'
     let motivoFora: MotivoFora | null = null
     if (v?.tinha_negocio_antes) motivoFora = 'nao_novo'
     else if (mql < corte.fimBot) {
-      if (aberto === 'bot') grupo = 'bot'
+      if (aberto === 'bot') { if (tarde) motivoFora = 'abertura_tardia'; else grupo = 'bot' }
       else motivoFora = aberto === 'clara' ? 'clara_no_antes' : 'sem_abertura'
     } else if (mql < corte.inicioClara) motivoFora = 'transicao'
-    else if (aberto === 'clara') grupo = 'clara'
+    else if (aberto === 'clara') { if (tarde) motivoFora = 'abertura_tardia'; else grupo = 'clara' }
     else motivoFora = aberto === 'bot' ? 'bot_depois_do_corte' : 'sem_abertura'
 
     const sqlDia = primeiroDesde(sqlPorDeal.get(id), mqlDia)

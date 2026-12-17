@@ -35,8 +35,9 @@ export interface LinhaSemana {
   semana: string
   /** Todos os leads da semana já tiveram os 7 dias. */
   amadurecida: boolean
-  bot: { n: number; taxa: number | null }
-  clara: { n: number; taxa: number | null }
+  /** `maduros`: leads da semana que já completaram os 7 dias (a taxa é sobre eles). */
+  bot: { n: number; maduros: number; taxa: number | null }
+  clara: { n: number; maduros: number; taxa: number | null }
 }
 
 export interface RelatorioClaraDados {
@@ -57,7 +58,7 @@ export interface RelatorioClaraDados {
   versoes: readonly { dia: string; rotulo: string }[]
   caminho: { abertos: number; handoff: number; handoffPorMotivo: { motivo: string; n: number }[]; ligacaoIa: number; sql: number }
   /** Fora do veredito. Bot, sem abertura e lead que já existia: só MQL a partir de 15/12. */
-  fora: { botDepoisDoCorte: number; semAbertura: number; transicao: number; naoNovo: number }
+  fora: { botDepoisDoCorte: number; semAbertura: number; aberturaTardia: number; transicao: number; naoNovo: number }
   termometro: { antes: number | null; depois: number | null; nAntes: number; nDepois: number }
   /** Eletrovias, só formulário da Meta (canal que não mudou com a LP nova). */
   conferenciaFormulario: Diferenca | null
@@ -197,7 +198,8 @@ export function montarRelatorioClara(input: {
       const b = daSemana(bot), k = daSemana(claraTodos)
       semanal.push({
         semana: s, amadurecida: somarDias(s, 13) < hoje,
-        bot: { n: b.length, taxa: taxa(b, 'sql7') }, clara: { n: k.length, taxa: taxa(k, 'sql7') },
+        bot: { n: b.length, maduros: b.filter(l => l.sql7 !== null).length, taxa: taxa(b, 'sql7') },
+        clara: { n: k.length, maduros: k.filter(l => l.sql7 !== null).length, taxa: taxa(k, 'sql7') },
       })
     }
   }
@@ -253,6 +255,7 @@ export function montarRelatorioClara(input: {
     fora: {
       botDepoisDoCorte: conta(foraDepois, 'bot_depois_do_corte'),
       semAbertura: conta(foraDepois, 'sem_abertura'),
+      aberturaTardia: conta(foraDepois, 'abertura_tardia'),
       transicao: conta(leads, 'transicao'),
       naoNovo: conta(foraDepois, 'nao_novo'),
     },

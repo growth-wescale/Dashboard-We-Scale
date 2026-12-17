@@ -94,6 +94,23 @@ describe('montarRelatorioClara', () => {
     expect(com.semanal.find(s => s.semana === '2027-02-08')!.clara.n).toBe(1)
   })
 
+  it('semana conta quantos leads já têm os 7 dias', () => {
+    const b: Base = { rows: [], eventos: [], clara: [] }
+    gerar(b, { n: 3, de: '2027-01-04', ate: '2027-01-04', aberto: 'clara', taxaSql: 0 })
+    const semana = (hoje: string) => montarRelatorioClara({ ...b, hoje }).semanal.find(s => s.semana === '2027-01-04')!.clara
+    expect(semana('2027-01-09')).toMatchObject({ n: 3, maduros: 0, taxa: null })
+    expect(semana('2027-01-12')).toMatchObject({ n: 3, maduros: 3, taxa: 0 })
+  })
+
+  it('conta à parte a abertura tardia depois de 15/12', () => {
+    const b: Base = { rows: [], eventos: [], clara: [] }
+    gerar(b, { n: 1, de: '2026-12-16', ate: '2026-12-16', aberto: 'clara', taxaSql: 0 })
+    b.clara[0] = { ...b.clara[0], aberto_em: '2026-12-18T16:00:00Z' }
+    const d = montarRelatorioClara({ ...b, hoje: '2026-12-20' })
+    expect(d.fora.aberturaTardia).toBe(1)
+    expect(d.caminho.abertos).toBe(0)
+  })
+
   it('datas de referência', () => {
     const d = montarRelatorioClara({ ...cenario(0.30), hoje: '2026-12-17' })
     expect(d.dataQuatroSemanas).toBe('2027-01-18')

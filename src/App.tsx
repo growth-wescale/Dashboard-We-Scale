@@ -64,6 +64,7 @@ const GpSetembro        = lazyWithRetry(() => import('@/pages/GpSetembro').then(
 const HubMetas          = lazyWithRetry(() => import('@/pages/HubMetas').then(m => ({ default: m.HubMetas })))
 const CampanhaMetasTv   = lazyWithRetry(() => import('@/pages/CampanhaMetasTv').then(m => ({ default: m.CampanhaMetasTv })))
 const RelatorioMarca    = lazyWithRetry(() => import('@/pages/RelatorioMarca').then(m => ({ default: m.RelatorioMarca })))
+const RelatorioClara    = lazyWithRetry(() => import('@/pages/RelatorioClara').then(m => ({ default: m.RelatorioClara })))
 
 // Fallback discreto durante carga do chunk (~100-300ms)
 function PageLoader() {
@@ -162,6 +163,25 @@ export default function App() {
                     <ErrorBoundary scope="/gp-setembro/tv">
                       <Suspense fallback={<PageLoader />}>
                         <CampanhaMetasTv />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </GuardaRota>
+                </PortaoDeAcesso>
+              </AcessoProvider>
+            </PrivateRoute>
+          }
+        />
+        {/* Relatório Clara × bot: rota fixa antes de /relatorios/:slug, mesma permissão. */}
+        <Route
+          path="/relatorios/clara"
+          element={
+            <PrivateRoute>
+              <AcessoProvider>
+                <PortaoDeAcesso>
+                  <GuardaRota pathname="/relatorios">
+                    <ErrorBoundary scope="/relatorios/clara">
+                      <Suspense fallback={<PageLoader />}>
+                        <RelatorioClara />
                       </Suspense>
                     </ErrorBoundary>
                   </GuardaRota>

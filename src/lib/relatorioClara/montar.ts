@@ -4,7 +4,7 @@
  */
 
 import {
-  CORTES_CLARA, CORTE_TERMOMETRO, DATA_DECISAO, INICIO_CLARA, JANELA_DECISAO, MIN_LEADS_MARCA, MIN_SEMANAS,
+  CORTES_CLARA, CORTE_TERMOMETRO, DATA_DECISAO, JANELA_DECISAO, MIN_LEADS_MARCA, MIN_SEMANAS,
   VERSOES_CLARA, Z_UNILATERAL_90,
 } from '@/constants/claraCortes'
 import { classificarLeads, type ClaraLeadRow, type LeadClara } from './leads'
@@ -76,7 +76,6 @@ export interface RelatorioClaraDados {
 }
 
 const DIA_MS = 86_400_000
-const inicioClaraDia = toLocalDate(INICIO_CLARA)!
 
 function diasEntre(de: string, ate: string): number {
   return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA_MS)
@@ -240,7 +239,10 @@ export function montarRelatorioClara(input: {
     motivos.set(chave, m)
   }
 
-  const foraDepois = leads.filter(l => l.grupo === 'fora' && l.mqlDia >= inicioClaraDia && l.motivoFora !== 'transicao')
+  // "Depois do corte" é o corte da marca do lead (00h de Brasília, então comparar o dia basta).
+  const inicioClaraDia = new Map(cortesUsados.map(c => [c.marca, toLocalDate(c.inicioClara)!]))
+  const foraDepois = leads.filter(l => l.grupo === 'fora' && l.motivoFora !== 'transicao'
+    && l.mqlDia >= (inicioClaraDia.get(l.marca) ?? '9999-12-31'))
   const conta = (ls: LeadClara[], m: LeadClara['motivoFora']) => ls.filter(l => l.motivoFora === m).length
 
   const termo = classificarLeads({ rows, eventos, clara, cortes: [CORTE_TERMOMETRO], hoje })

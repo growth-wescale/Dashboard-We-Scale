@@ -76,7 +76,7 @@ describe('classificarLeads: grupos', () => {
   })
 
   it('antes do corte, aberto pela Clara, fica fora (não é bot)', () => {
-    const r = linha({ marca: 'Eletrovias', data_novo_mql: '2026-12-05T15:00:00Z' })
+    const r = linha({ marca: 'Eletrovias', data_novo_mql: '2026-12-01T15:00:00Z' })
     expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'fora', motivoFora: 'clara_no_antes' })
   })
 
@@ -87,16 +87,24 @@ describe('classificarLeads: grupos', () => {
       .toMatchObject({ grupo: 'fora', motivoFora: 'transicao' })
   })
 
-  it('MQL às 23h30 de 13/12 em Brasília fica antes do corte, não na Clara (Review Focus 1)', () => {
-    const r = linha({ data_novo_mql: '2026-12-14T02:30:00Z' })
+  it('MQL às 23h30 de 14/12 em Brasília fica antes do corte da Viva, não na Clara (Review Focus 1)', () => {
+    const r = linha({ marca: 'Viva', data_novo_mql: '2026-12-15T02:30:00Z' })
     expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({
-      grupo: 'fora', motivoFora: 'clara_no_antes', mqlDia: '2026-12-13',
+      grupo: 'fora', motivoFora: 'clara_no_antes', mqlDia: '2026-12-14',
     })
   })
 
-  it('MQL às 00h30 de 14/12 em Brasília já é da Clara', () => {
-    const r = linha({ data_novo_mql: '2026-12-14T03:30:00Z' })
-    expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'clara', mqlDia: '2026-12-14' })
+  it('MQL às 00h30 de 15/12 em Brasília já é da Clara na Viva', () => {
+    const r = linha({ marca: 'Viva', data_novo_mql: '2026-12-15T03:30:00Z' })
+    expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'clara', mqlDia: '2026-12-15' })
+  })
+
+  it('cada marca usa o próprio corte: 10/12 é Clara na Inpot e bot na Viva', () => {
+    const a = linha({ marca: 'Inpot', data_novo_mql: '2026-12-10T15:00:00Z' })
+    const b = linha({ marca: 'Viva', data_novo_mql: '2026-12-10T15:00:00Z' })
+    const res = um([a, b], [vista(a, { aberto_por: 'clara' }), vista(b, { aberto_por: 'bot' })])
+    expect(res.find(l => l.row === a)!.grupo).toBe('clara')
+    expect(res.find(l => l.row === b)!.grupo).toBe('bot')
   })
 
   it('lead que já tinha negócio fica fora, mesmo aberto pela Clara', () => {

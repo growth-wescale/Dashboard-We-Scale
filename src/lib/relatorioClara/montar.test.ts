@@ -121,14 +121,22 @@ describe('montarRelatorioClara', () => {
 
   it('lista a data de corte de cada marca', () => {
     const d = montarRelatorioClara({ rows: [], eventos: [], clara: [], hoje: '2026-12-18' })
-    expect(d.cortes).toHaveLength(6)
-    expect(d.cortes.every(c => c.dia === '2026-12-14')).toBe(true)
-    expect(d.corteUnico).toBe('2026-12-14')
+    expect(d.cortes.map(c => c.dia)).toEqual(['2026-12-02', '2026-12-04', '2026-12-04', '2026-12-05', '2026-12-15', '2026-12-15'])
+    expect(d.corteUnico).toBeNull()
+  })
+
+  it('"depois do corte" segue o corte de cada marca', () => {
+    const b: Base = { rows: [], eventos: [], clara: [] }
+    gerar(b, { n: 1, de: '2026-12-10', ate: '2026-12-10', aberto: 'bot', taxaSql: 0, marca: 'Inpot' })
+    gerar(b, { n: 1, de: '2026-12-10', ate: '2026-12-10', aberto: 'bot', taxaSql: 0, marca: 'Viva' })
+    const d = montarRelatorioClara({ ...b, hoje: '2026-12-30' })
+    expect(d.fora.botDepoisDoCorte).toBe(1)
+    expect(d.leads.bot.map(l => l.marca)).toEqual(['Viva'])
   })
 
   it('datas de referência', () => {
     const d = montarRelatorioClara({ ...cenario(0.30), hoje: '2026-12-17' })
-    expect(d.dataQuatroSemanas).toBe('2027-01-18')
+    expect(d.dataQuatroSemanas).toBe('2027-01-04')
     expect(d.diasParaDecisao).toBe(61)
   })
 

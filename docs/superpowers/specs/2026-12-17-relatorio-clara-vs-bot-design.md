@@ -1,6 +1,6 @@
 # Relatório "Clara × bot" — desenho
 
-> **Atualização 18/12/2026 (Junior):** data de corte única, **14/12/2026**, para as 6 marcas e o termômetro, sem transição. Substitui as datas por marca de 5.3 e o início da Clara em 15/12 de 5.11; a janela da decisão passa a ser 14/12 a 08/02. A data de corte de cada marca aparece na página.
+> **Atualização 18/12/2026 (Junior):** data de corte = dia em que a Clara entrou em produção na marca (TI): Eletrovias 02/12, Inpot 04/12, Lisô Laser 04/12, B2Case 05/12, Viva 15/12, Oral Unic 15/12, sem transição. Substitui as datas de 5.3 e o início da Clara em 15/12 de 5.11; a janela da decisão vai do corte de cada marca a 08/02. Termômetro em 04/12. A data de corte de cada marca aparece na página.
 
 Data: 17/12/2026 · Pedido do Junior · Área: Vendas › Relatórios
 

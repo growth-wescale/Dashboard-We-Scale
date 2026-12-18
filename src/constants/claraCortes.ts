@@ -2,9 +2,8 @@
  * Datas do relatório Clara × bot (Vendas › Relatórios › Clara × bot).
  * Desenho: docs/superpowers/specs/2026-12-17-relatorio-clara-vs-bot-design.md
  *
- * - Data de corte: **14/12/2026 em todas as marcas** (Junior, 18/12). MQL antes do corte é
- *   o lado do bot; a partir dele, o lado da Clara. Quando o Maicon (TI) mandar as datas
- *   oficiais por marca, só `fimBot`/`inicioClara` de cada marca mudam.
+ * - Data de corte: **dia em que a Clara entrou em produção na marca** (datas do TI, enviadas
+ *   pelo Junior em 18/12). MQL antes do corte é o lado do bot; a partir dele, o lado da Clara.
  * - `fimBot` e `inicioClara` podem ser diferentes: o que fica entre os dois é transição e
  *   não entra na conta. Hoje são iguais (sem transição).
  * - `inicioAntes`: começo do lado do bot: 90 dias antes do corte; na Eletrovias, a 1ª
@@ -24,8 +23,6 @@ export interface CorteMarca {
   inicioClara: string
 }
 
-/** Data de corte (Junior, 18/12/2026): a Clara conta a partir daqui, em todas as marcas. */
-export const INICIO_CLARA = '2026-12-14T00:00:00-03:00'
 
 /** Lado do bot: quantos dias antes de `fimBot`. */
 export const DIAS_ANTES = 90
@@ -39,30 +36,32 @@ function isoBrasilia(ms: number): string {
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:00-03:00`
 }
 
-function corte(marca: string, fimBot: string, inicioAntes?: string): CorteMarca {
+/** Corte no dia (00h de Brasília): bot até a véspera, Clara a partir do dia. */
+function corte(marca: string, dia: string, inicioAntes?: string): CorteMarca {
+  const fimBot = `${dia}T00:00:00-03:00`
   return {
     marca,
     inicioAntes: inicioAntes ?? isoBrasilia(Date.parse(fimBot) - DIAS_ANTES * DIA_MS),
     fimBot,
-    inicioClara: INICIO_CLARA,
+    inicioClara: fimBot,
   }
 }
 
 export const CORTES_CLARA: readonly CorteMarca[] = [
   // LP nova junto com a Clara (02/12); leads de 02 a 08/12 ficaram sem cadência (bug do Ingresso).
-  corte('Eletrovias', INICIO_CLARA, '2026-11-04T00:00:00-03:00'),
-  corte('Inpot', INICIO_CLARA),
-  corte('Lisô Laser', INICIO_CLARA),
-  corte('B2Case', INICIO_CLARA),
-  corte('Viva', INICIO_CLARA),
-  corte('Oral Unic', INICIO_CLARA),
+  corte('Eletrovias', '2026-12-02', '2026-11-04T00:00:00-03:00'),
+  corte('Inpot', '2026-12-04'),
+  corte('Lisô Laser', '2026-12-04'),
+  corte('B2Case', '2026-12-05'),
+  corte('Viva', '2026-12-15'),
+  corte('Oral Unic', '2026-12-15'),
 ]
 
-/** Odonto Legacy não tem Clara: termômetro de dezembro, fora do veredito. */
-export const CORTE_TERMOMETRO: CorteMarca = corte('Odonto Scale', INICIO_CLARA)
+/** Odonto Legacy não tem Clara: termômetro de dezembro, fora do veredito. Corte em 04/12, o dia da maioria das marcas. */
+export const CORTE_TERMOMETRO: CorteMarca = corte('Odonto Scale', '2026-12-04')
 
-/** Decisão em data marcada (Junior, 17/12): MQL da Clara do corte (14/12) a 08/02, veredito em 16/02. */
-export const JANELA_DECISAO = { de: '2026-12-14', ate: '2027-02-08' } as const
+/** Decisão em data marcada (Junior, 17/12): MQL da Clara do corte de cada marca a 08/02, veredito em 16/02. `de` = 1º corte. */
+export const JANELA_DECISAO = { de: '2026-12-02', ate: '2027-02-08' } as const
 export const DATA_DECISAO = '2027-02-16'
 
 /** Versões do texto da Clara, marcadas no gráfico semana a semana. */

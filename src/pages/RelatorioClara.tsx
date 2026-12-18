@@ -116,7 +116,7 @@ function Relatorio({ d, foto, abrir }: { d: RelatorioClaraDados; foto: string; a
         <div className="meta">
           <span>Atualizado: {foto}</span>
           <span>Origem: Inbound · lead novo, 1º negócio</span>
-          <span>Data de corte: {d.corteUnico ? `${fmtDiaAno(d.corteUnico)}, todas as marcas` : 'varia por marca'}</span>
+          <span>Data de corte: {d.corteUnico ? `${fmtDiaAno(d.corteUnico)}, todas as marcas` : `por marca, de ${fmtDia(primeiroCorte(d))} a ${fmtDia(ultimoCorte(d))}`}</span>
           <span>Decisão: {fmtDiaAno(DATA_DECISAO)}</span>
         </div>
       </header>
@@ -134,14 +134,19 @@ function Relatorio({ d, foto, abrir }: { d: RelatorioClaraDados; foto: string; a
   )
 }
 
+const primeiroCorte = (d: RelatorioClaraDados) => d.cortes.reduce((m, c) => (c.dia < m ? c.dia : m), d.cortes[0]?.dia ?? '')
+const ultimoCorte = (d: RelatorioClaraDados) => d.cortes.reduce((m, c) => (c.dia > m ? c.dia : m), d.cortes[0]?.dia ?? '')
+
 function DatasCorte({ d }: { d: RelatorioClaraDados }) {
   return (
     <section className="cortes">
       <div className="cortes-txt">
-        <span className="eyebrow">Data de corte</span>
+        <span className="eyebrow">Data de corte · entrada da Clara em produção</span>
         <p>
           Lead que virou MQL <b>antes</b> da data de corte da marca entra no lado do <b>bot</b>; a partir dela, no lado da <b>Clara</b>.
-          {d.corteUnico ? ` Hoje a data é a mesma em todas as marcas: ${fmtDiaAno(d.corteUnico)}.` : ''}
+          {d.corteUnico
+            ? ` Hoje a data é a mesma em todas as marcas: ${fmtDiaAno(d.corteUnico)}.`
+            : ' Cada marca tem a sua: o dia em que a Clara entrou em produção nela.'}
         </p>
       </div>
       <ul>
@@ -162,7 +167,7 @@ function Veredito({ d, abrir, maduros }: { d: RelatorioClaraDados; abrir: Abrir;
     <section className={`veredito ${t.classe}`}>
       <span className="fase">
         {d.fase === 'oficial'
-          ? `Veredito oficial · MQL da Clara de ${fmtDia(JANELA_DECISAO.de)} a ${fmtDiaAno(JANELA_DECISAO.ate)}`
+          ? `Veredito oficial · MQL da Clara da data de corte de cada marca até ${fmtDiaAno(JANELA_DECISAO.ate)}`
           : `Parcial · faltam ${fmtInt(d.diasParaDecisao)} ${d.diasParaDecisao === 1 ? 'dia' : 'dias'} para a decisão (${fmtDia(DATA_DECISAO)})`}
       </span>
       <h2>{t.titulo}</h2>
@@ -196,7 +201,7 @@ function Veredito({ d, abrir, maduros }: { d: RelatorioClaraDados; abrir: Abrir;
           )}
         </>
       ) : (
-        <p className="sub">Nenhum lead da Clara (MQL desde {fmtDiaAno(JANELA_DECISAO.de)}) completou {DIAS_SQL} dias ainda.</p>
+        <p className="sub">Nenhum lead da Clara (MQL a partir da data de corte da marca) completou {DIAS_SQL} dias ainda.</p>
       )}
     </section>
   )
@@ -335,7 +340,7 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
         </svg>
         <div className="legend">
           <span><i style={{ background: 'var(--muted)' }} />bot</span>
-          <span><i style={{ background: 'var(--accent)' }} />Clara (desde {fmtDia(JANELA_DECISAO.de)})</span>
+          <span><i style={{ background: 'var(--accent)' }} />Clara (depois do corte)</span>
           {temTransicao && <span><i style={{ background: 'var(--accent)', opacity: 0.4 }} />Clara antes do corte (transição, fora da conta)</span>}
           {d.versoes.map(v => <span key={v.dia}>{fmtDia(v.dia)}: {v.rotulo}</span>)}
         </div>
@@ -366,7 +371,7 @@ function Caminho({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
       <div className="sec-head">
         <span className="eyebrow">O caminho da Clara</span>
         <h2>O que acontece com quem ela atende</h2>
-        <p className="sub">Leads novos que a Clara abriu desde {fmtDiaAno(JANELA_DECISAO.de)}, inclusive os que ainda não completaram 7 dias.</p>
+        <p className="sub">Leads novos que a Clara abriu a partir da data de corte de cada marca, inclusive os que ainda não completaram 7 dias.</p>
       </div>
       <div className="fluxo">
         <div><b><Conta n={c.abertos} leads={todos} titulo="Clara abriu a conversa" subtitulo="leads novos" abrir={abrir} /></b><span>conversas abertas</span></div>
@@ -393,12 +398,12 @@ function Caminho({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
         </div>
       )}
       <p className="note">
-        Depois de {fmtDia(JANELA_DECISAO.de)}, não passaram pela Clara (fora do veredito):{' '}
+        Depois da data de corte, não passaram pela Clara (fora do veredito):{' '}
         <Conta n={f.botDepoisDoCorte} leads={fora.filter(l => l.motivoFora === 'bot_depois_do_corte')} titulo="Abertos pelo bot depois do corte" subtitulo="fora do veredito" abrir={abrir} /> abertos pelo bot,{' '}
         <Conta n={f.semAbertura} leads={fora.filter(l => l.motivoFora === 'sem_abertura')} titulo="Ninguém abriu a conversa" subtitulo="fora do veredito" abrir={abrir} /> sem nenhuma abertura,{' '}
         <Conta n={f.aberturaTardia} leads={fora.filter(l => l.motivoFora === 'abertura_tardia')} titulo="Conversa aberta mais de 24 h depois" subtitulo="fora do veredito" abrir={abrir} /> com a conversa aberta mais de {HORAS_ABERTURA} h depois e{' '}
         <Conta n={f.naoNovo} leads={fora.filter(l => l.motivoFora === 'nao_novo')} titulo="Lead que já tinha negócio" subtitulo="mesmo e-mail ou telefone nos 365 dias anteriores" abrir={abrir} /> que já tinham negócio antes.
-        {f.transicao > 0 ? ` ${fmtInt(f.transicao)} leads da transição (entre o fim do bot e ${fmtDia(JANELA_DECISAO.de)}) também ficam fora.` : ''}
+        {f.transicao > 0 ? ` ${fmtInt(f.transicao)} leads da transição (entre o fim do bot e o início da Clara) também ficam fora.` : ''}
       </p>
     </section>
   )
@@ -437,7 +442,7 @@ function ComoLer() {
         <li>Régua principal: virou SQL (reunião agendada no funil do Closer) em até {DIAS_SQL} dias do MQL. Lead com menos de {DIAS_SQL} dias ainda não conta. Trava: reunião realizada em até {DIAS_REUNIAO} dias.</li>
         <li>A diferença compara marca com marca e canal com canal (formulário da Meta, anúncio, Google, outros), pesando pelos leads da Clara. Assim, mais leads de uma marca que converte mais não vira mérito da Clara.</li>
         <li>“Claramente melhor”: a faixa de confiança (90%, contando o quanto o bot oscilava de uma semana para outra) fica toda acima de zero. Antes de {MIN_SEMANAS} semanas fechadas da Clara, nenhuma palavra.</li>
-        <li>Veredito oficial em {fmtDiaAno(DATA_DECISAO)}, com os MQL da Clara de {fmtDia(JANELA_DECISAO.de)} a {fmtDiaAno(JANELA_DECISAO.ate)}. Até lá, a leitura é parcial.</li>
+        <li>Veredito oficial em {fmtDiaAno(DATA_DECISAO)}, com os MQL da Clara da data de corte de cada marca até {fmtDiaAno(JANELA_DECISAO.ate)}. Até lá, a leitura é parcial.</li>
         <li>Contato Efetivo e Interesse Reunião não aparecem: o bot movia essas etapas a qualquer resposta do lead e a Clara move por outra regra. Só do funil do Closer em diante a medida é igual nos dois casos.</li>
         <li>Fonte: espelho do RD Station no banco de Expansão (as mesmas bases da Visão Macro) e o registro da cadência de WhatsApp (quem abriu a conversa).</li>
       </ul>

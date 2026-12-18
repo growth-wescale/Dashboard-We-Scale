@@ -675,7 +675,7 @@ src/lib/metaRitmo.ts          ritmo acumulado + meta do dia (usado pelo MetaRitm
 src/lib/performanceRows.ts    agregação por SDR/Closer (aba Performance)
 src/lib/equipe.ts             quem é do time (`nome_cargo_foto.ativo`); o resto vira a linha "Ex-integrantes" nas visões por pessoa
 src/lib/reunioesCloser.ts     reuniões do MeetRox por tipo R1–R5: recorte pelos filtros da barra + agregação por Closer/marca (puro, testado)
-src/constants/claraCortes.ts  datas do relatório Clara × bot: data de corte por marca (14/12 em todas), janela e data da decisão (16/02/2027)
+src/constants/claraCortes.ts  datas do relatório Clara × bot: data de corte por marca (entrada da Clara em produção), janela e data da decisão (16/02/2027)
 src/lib/relatorioClara/       relatório Clara × bot (puro, testado): leads.ts (quem entra e em que grupo), estatistica.ts (diferença ajustada por marca × canal + oscilação semanal), montar.ts (o que a página desenha)
 src/hooks/useClaraLeads.ts    lê vw_clara_lead pela RPC clara_leads_json
 src/pages/RelatorioClara.tsx  página /relatorios/clara (guia própria, sem menu, permissão da aba Relatórios)
@@ -1150,6 +1150,22 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-18 (2) — Relatório Clara × bot: corte na data de entrada da Clara em produção, por marca
+
+Datas oficiais do TI, enviadas pelo Junior: **Eletrovias 02/12, Inpot 04/12, Lisô Laser 04/12, B2Case 05/12,
+Viva 15/12 e Oral Unic 15/12/2026** (00h de Brasília; bot até a véspera, Clara a partir do dia; sem transição).
+Substituem o corte único de 14/12 (entrada anterior). A janela da decisão vai do corte de cada marca a 08/02
+(veredito em 16/02), então entram também as versões da Clara anteriores à v5 (08/12 e 10/12). O termômetro do
+Odonto Legacy ficou em 04/12. "Depois do corte" (leads fora do veredito) agora segue o corte da marca do lead.
+
+Na Eletrovias, os leads da LP nova de 02 a 08/12 ficaram sem cadência (bug do Ingresso) e só foram abertos em 08/12:
+a regra das 24 h tira esses da conta (21 leads "abertos mais de 24 h depois" em 18/12).
+
+Conferido em 18/12 (SQL sobre `dash_vendas`/`dash_etapas` × página, 6/6 marcas iguais nos dois lados). Bot:
+Eletrovias 866 / 14,2%, Inpot 218 / 15,6%, Lisô 150 / 2,7%, B2Case 205 / 7,3%, Viva 112 / 3,6%, Oral Unic 106 /
+3,8%. Clara com 7 dias completos: Eletrovias 12 (4 SQL), Inpot 7 (0 SQL). SQL em 7 dias Clara 21,1% × bot 20,0%
+no mix da Clara, faixa de −20,3 a +22,3 pontos (pouco dado; 1 de 4 semanas fechada, a 4ª fecha em 04/01).
 
 ### 2026-12-18 — Relatório Clara × bot: corte em 14/12 em todas as marcas, visível na tela
 

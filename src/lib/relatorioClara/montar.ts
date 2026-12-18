@@ -8,6 +8,7 @@ import {
   VERSOES_CLARA, Z_UNILATERAL_90,
 } from '@/constants/claraCortes'
 import { classificarLeads, type ClaraLeadRow, type LeadClara } from './leads'
+import type { CorteMarca } from '@/constants/claraCortes'
 import { diferencaAjustada, sobredispersao, type Diferenca, type Estrato } from './estatistica'
 import { somarDias } from '@/lib/relatorioMarca'
 import { toLocalDate } from '@/lib/dateUtils'
@@ -38,11 +39,15 @@ export interface LinhaSemana {
   /** `maduros`: leads da semana que já completaram os 7 dias (a taxa é sobre eles). */
   bot: { n: number; maduros: number; taxa: number | null }
   clara: { n: number; maduros: number; taxa: number | null }
-  /** MQL entre o fim do bot e 15/12 com a conversa aberta pela Clara (versões antigas). */
+  /** MQL entre o fim do bot e o início da Clara (transição), com a conversa aberta pela Clara. */
   transicao: { n: number; maduros: number; taxa: number | null }
 }
 
 export interface RelatorioClaraDados {
+  /** Data de corte de cada marca (dia em Brasília): antes é o bot, a partir dela é a Clara. */
+  cortes: { marca: string; dia: string }[]
+  /** A data, quando é a mesma em todas as marcas. */
+  corteUnico: string | null
   fase: 'parcial' | 'oficial'
   hoje: string
   diasParaDecisao: number
@@ -61,12 +66,12 @@ export interface RelatorioClaraDados {
   semanal: LinhaSemana[]
   versoes: readonly { dia: string; rotulo: string }[]
   caminho: { abertos: number; handoff: number; handoffPorMotivo: { motivo: string; n: number }[]; ligacaoIa: number; sql: number }
-  /** Fora do veredito. Bot, sem abertura e lead que já existia: só MQL a partir de 15/12. */
+  /** Fora do veredito. Bot, sem abertura e lead que já existia: só MQL a partir do corte. */
   fora: { botDepoisDoCorte: number; semAbertura: number; aberturaTardia: number; transicao: number; naoNovo: number }
   termometro: { antes: number | null; depois: number | null; nAntes: number; nDepois: number }
   /** Eletrovias, só formulário da Meta (canal que não mudou com a LP nova). */
   conferenciaFormulario: Diferenca | null
-  /** `clara`: leads do veredito; `claraTodos`: todos desde 15/12 (caminho da Clara). */
+  /** `clara`: leads do veredito; `claraTodos`: todos desde o corte (caminho da Clara). */
   leads: { bot: LeadClara[]; clara: LeadClara[]; claraTodos: LeadClara[]; foraDepois: LeadClara[] }
 }
 
@@ -141,14 +146,17 @@ export function montarRelatorioClara(input: {
   eventos: FunnelEventRow[]
   clara: ClaraLeadRow[]
   hoje: string
+  /** Só para teste: troca as datas de corte. */
+  cortes?: readonly CorteMarca[]
 }): RelatorioClaraDados {
   const { rows, eventos, clara, hoje } = input
-  const leads = classificarLeads({ rows, eventos, clara, cortes: CORTES_CLARA, hoje })
+  const cortesUsados = input.cortes ?? CORTES_CLARA
+  const leads = classificarLeads({ rows, eventos, clara, cortes: cortesUsados, hoje })
   const fase: 'parcial' | 'oficial' = hoje >= DATA_DECISAO ? 'oficial' : 'parcial'
   // Depois de 16/02 o veredito fica congelado: as réguas amadurecem como se hoje fosse 16/02.
   const hojeVeredito = fase === 'oficial' ? DATA_DECISAO : hoje
   const leadsVeredito = fase === 'oficial'
-    ? classificarLeads({ rows, eventos, clara, cortes: CORTES_CLARA, hoje: hojeVeredito })
+    ? classificarLeads({ rows, eventos, clara, cortes: cortesUsados, hoje: hojeVeredito })
     : leads
 
   const bot = leadsVeredito.filter(l => l.grupo === 'bot')
@@ -189,7 +197,7 @@ export function montarRelatorioClara(input: {
   }
   const diasSql = (ls: LeadClara[]) => mediana(comSql(ls).map(l => diasEntre(l.mqlDia, l.sqlDia!)))
 
-  const porMarca: LinhaMarca[] = CORTES_CLARA.map(c => {
+  const porMarca: LinhaMarca[] = cortesUsados.map(c => {
     const b = bot.filter(l => l.marca === c.marca)
     const k = claraVeredito.filter(l => l.marca === c.marca)
     const taxaBot = taxa(b, 'sql7')
@@ -241,7 +249,10 @@ export function montarRelatorioClara(input: {
 
   const ehFormEletrovias = (l: LeadClara) => l.marca === 'Eletrovias' && l.canal === 'Meta · formulário'
 
+  const cortesDia = cortesUsados.map(c => ({ marca: c.marca, dia: toLocalDate(c.inicioClara)! }))
   return {
+    cortes: cortesDia,
+    corteUnico: cortesDia.length && cortesDia.every(c => c.dia === cortesDia[0].dia) ? cortesDia[0].dia : null,
     fase,
     hoje,
     diasParaDecisao: Math.max(0, diasEntre(hoje, DATA_DECISAO)),

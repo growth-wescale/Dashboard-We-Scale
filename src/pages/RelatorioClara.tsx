@@ -116,9 +116,12 @@ function Relatorio({ d, foto, abrir }: { d: RelatorioClaraDados; foto: string; a
         <div className="meta">
           <span>Atualizado: {foto}</span>
           <span>Origem: Inbound · lead novo, 1º negócio</span>
+          <span>Data de corte: {d.corteUnico ? `${fmtDiaAno(d.corteUnico)}, todas as marcas` : 'varia por marca'}</span>
           <span>Decisão: {fmtDiaAno(DATA_DECISAO)}</span>
         </div>
       </header>
+
+      <DatasCorte d={d} />
 
       <Veredito d={d} abrir={abrir} maduros={maduros} />
       <Reguas d={d} />
@@ -128,6 +131,25 @@ function Relatorio({ d, foto, abrir }: { d: RelatorioClaraDados; foto: string; a
       <Extras d={d} />
       <ComoLer />
     </>
+  )
+}
+
+function DatasCorte({ d }: { d: RelatorioClaraDados }) {
+  return (
+    <section className="cortes">
+      <div className="cortes-txt">
+        <span className="eyebrow">Data de corte</span>
+        <p>
+          Lead que virou MQL <b>antes</b> da data de corte da marca entra no lado do <b>bot</b>; a partir dela, no lado da <b>Clara</b>.
+          {d.corteUnico ? ` Hoje a data é a mesma em todas as marcas: ${fmtDiaAno(d.corteUnico)}.` : ''}
+        </p>
+      </div>
+      <ul>
+        {d.cortes.map(c => (
+          <li key={c.marca}><span>{c.marca}</span><b className="num">{fmtDiaAno(c.dia)}</b></li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -174,7 +196,7 @@ function Veredito({ d, abrir, maduros }: { d: RelatorioClaraDados; abrir: Abrir;
           )}
         </>
       ) : (
-        <p className="sub">Nenhum lead da Clara (versão de {fmtDiaAno(JANELA_DECISAO.de)}) completou {DIAS_SQL} dias ainda.</p>
+        <p className="sub">Nenhum lead da Clara (MQL desde {fmtDiaAno(JANELA_DECISAO.de)}) completou {DIAS_SQL} dias ainda.</p>
       )}
     </section>
   )
@@ -220,7 +242,7 @@ function PorMarca({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
       </div>
       <div className="card scroll">
         <table>
-          <thead><tr><th>Marca</th><th>Fim do bot</th><th>Leads bot</th><th>Leads Clara</th><th>SQL 7d bot</th><th>SQL 7d Clara</th><th>Diferença</th><th></th></tr></thead>
+          <thead><tr><th>Marca</th><th>Data de corte</th><th>Leads bot</th><th>Leads Clara</th><th>SQL 7d bot</th><th>SQL 7d Clara</th><th>Diferença</th><th></th></tr></thead>
           <tbody>
             {d.porMarca.map(m => {
               const bot = d.leads.bot.filter(l => l.marca === m.marca && l.sql7 !== null)
@@ -228,7 +250,7 @@ function PorMarca({ d, abrir }: { d: RelatorioClaraDados; abrir: Abrir }) {
               return (
                 <tr key={m.marca}>
                   <td className="stage">{m.marca}</td>
-                  <td>{fmtDia(m.fimBot.slice(0, 10))}</td>
+                  <td>{fmtDia(d.cortes.find(c => c.marca === m.marca)?.dia ?? m.fimBot.slice(0, 10))}</td>
                   <td><Conta n={m.nBot} leads={bot} titulo={`${m.marca} · leads do bot`} subtitulo="MQL com 7 dias completos" abrir={abrir} /></td>
                   <td><Conta n={m.nClara} leads={cl} titulo={`${m.marca} · leads da Clara`} subtitulo="MQL com 7 dias completos" abrir={abrir} /></td>
                   <td className="num">{fmtPct(m.taxaBot)}</td>
@@ -255,6 +277,7 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
   const x = (i: number) => P.l + (i * (W - P.l - P.r)) / (semanas.length - 1)
   const y = (t: number) => H - P.b - (t / max) * (H - P.t - P.b)
   const idx = new Map(semanas.map((s, i) => [s.semana, i]))
+  const temTransicao = semanas.some(s => s.transicao.n > 0)
   const trechos = (lado: Lado, maduro: boolean) => {
     const segs: string[] = []
     let atual: string[] = []
@@ -312,8 +335,8 @@ function Semanal({ d }: { d: RelatorioClaraDados }) {
         </svg>
         <div className="legend">
           <span><i style={{ background: 'var(--muted)' }} />bot</span>
-          <span><i style={{ background: 'var(--accent)' }} />Clara (desde 15/12)</span>
-          <span><i style={{ background: 'var(--accent)', opacity: 0.4 }} />Clara antes de 15/12 (transição, fora da conta)</span>
+          <span><i style={{ background: 'var(--accent)' }} />Clara (desde {fmtDia(JANELA_DECISAO.de)})</span>
+          {temTransicao && <span><i style={{ background: 'var(--accent)', opacity: 0.4 }} />Clara antes do corte (transição, fora da conta)</span>}
           {d.versoes.map(v => <span key={v.dia}>{fmtDia(v.dia)}: {v.rotulo}</span>)}
         </div>
       </div>
@@ -410,7 +433,7 @@ function ComoLer() {
       <span>Como ler · regras</span>
       <ul>
         <li>Entra o lead novo: Inbound, 1º negócio, sem outro negócio com o mesmo e-mail ou telefone nos 365 dias antes. Duplicados e testes ficam fora.</li>
-        <li>Bot: MQL de 90 dias antes do fim do bot na marca (Eletrovias desde a 1ª LIVE, 04/11), com a conversa aberta pelo bot. Clara: MQL desde {fmtDiaAno(JANELA_DECISAO.de)} (versão de referência), com a conversa aberta pela Clara. O que fica no meio é transição e não entra. Bot e Clara só contam se abriram a conversa em até {HORAS_ABERTURA} h da criação do negócio (em setembro, metade das aberturas do bot saiu dias depois, com a cadência entrando no ar).</li>
+        <li>Bot: MQL dos 90 dias antes da data de corte da marca (Eletrovias desde a 1ª LIVE, 04/11), com a conversa aberta pelo bot. Clara: MQL a partir da data de corte, com a conversa aberta pela Clara. Lead antes do corte que já foi atendido pela Clara fica fora dos dois lados. Bot e Clara só contam se abriram a conversa em até {HORAS_ABERTURA} h da criação do negócio (em setembro, metade das aberturas do bot saiu dias depois, com a cadência entrando no ar).</li>
         <li>Régua principal: virou SQL (reunião agendada no funil do Closer) em até {DIAS_SQL} dias do MQL. Lead com menos de {DIAS_SQL} dias ainda não conta. Trava: reunião realizada em até {DIAS_REUNIAO} dias.</li>
         <li>A diferença compara marca com marca e canal com canal (formulário da Meta, anúncio, Google, outros), pesando pelos leads da Clara. Assim, mais leads de uma marca que converte mais não vira mérito da Clara.</li>
         <li>“Claramente melhor”: a faixa de confiança (90%, contando o quanto o bot oscilava de uma semana para outra) fica toda acima de zero. Antes de {MIN_SEMANAS} semanas fechadas da Clara, nenhuma palavra.</li>
@@ -453,6 +476,14 @@ const CSS = `
 .rc .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
 .rc section { display: flex; flex-direction: column; gap: 14px; }
 .rc .sec-head { display: flex; flex-direction: column; gap: 6px; }
+.rc .cortes { display: flex; flex-direction: column; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+.rc .cortes-txt { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.rc .cortes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+.rc .cortes li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 6px 10px; border-radius: 8px; background: var(--bg); }
+.rc .cortes li span { color: var(--muted); white-space: nowrap; }
+.rc .cortes li b { font-weight: 500; white-space: nowrap; }
+@media (max-width: 720px) { .rc .cortes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .rc .cortes ul { grid-template-columns: 1fr; } }
 .rc .veredito { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: 12px; padding: 22px 24px; gap: 10px; }
 .rc .veredito.bom { border-left-color: var(--good); background: linear-gradient(90deg, var(--good-soft), var(--surface) 60%); }
 .rc .veredito.ruim { border-left-color: var(--bad); background: linear-gradient(90deg, var(--bad-soft), var(--surface) 60%); }

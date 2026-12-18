@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CORTES_CLARA, CORTE_TERMOMETRO, INICIO_CLARA, MARCAS_CLARA } from './claraCortes'
+import { CORTES_CLARA, CORTE_TERMOMETRO, INICIO_CLARA, JANELA_DECISAO, MARCAS_CLARA } from './claraCortes'
 
 describe('cortes da Clara', () => {
   it('cada marca tem início do antes < fim do bot <= início da Clara', () => {
@@ -13,9 +13,17 @@ describe('cortes da Clara', () => {
     expect(CORTES_CLARA.map(c => c.marca)).toEqual([...MARCAS_CLARA])
   })
 
-  it('o antes da Inpot começa 90 dias antes do fim do bot', () => {
+  it('o antes da Inpot começa 90 dias antes do corte', () => {
     const inpot = CORTES_CLARA.find(c => c.marca === 'Inpot')!
-    expect(Date.parse(inpot.inicioAntes)).toBe(Date.parse('2026-09-05T04:22:00-03:00'))
+    expect(Date.parse(inpot.inicioAntes)).toBe(Date.parse('2026-09-15T00:00:00-03:00'))
+  })
+
+  it('corte em 14/12 em todas as marcas, sem intervalo entre bot e Clara (Junior, 18/12)', () => {
+    for (const c of [...CORTES_CLARA, CORTE_TERMOMETRO]) {
+      expect(Date.parse(c.fimBot)).toBe(Date.parse('2026-12-14T00:00:00-03:00'))
+      expect(c.inicioClara).toBe(c.fimBot)
+    }
+    expect(JANELA_DECISAO.de).toBe('2026-12-14')
   })
 
   it('o antes da Eletrovias começa na 1ª sessão de LIVE', () => {

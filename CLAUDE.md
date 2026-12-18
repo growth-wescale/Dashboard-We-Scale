@@ -675,7 +675,7 @@ src/lib/metaRitmo.ts          ritmo acumulado + meta do dia (usado pelo MetaRitm
 src/lib/performanceRows.ts    agregação por SDR/Closer (aba Performance)
 src/lib/equipe.ts             quem é do time (`nome_cargo_foto.ativo`); o resto vira a linha "Ex-integrantes" nas visões por pessoa
 src/lib/reunioesCloser.ts     reuniões do MeetRox por tipo R1–R5: recorte pelos filtros da barra + agregação por Closer/marca (puro, testado)
-src/constants/claraCortes.ts  datas do relatório Clara × bot: fim do bot por marca, versão de referência (15/12), janela e data da decisão (16/02/2027)
+src/constants/claraCortes.ts  datas do relatório Clara × bot: data de corte por marca (14/12 em todas), janela e data da decisão (16/02/2027)
 src/lib/relatorioClara/       relatório Clara × bot (puro, testado): leads.ts (quem entra e em que grupo), estatistica.ts (diferença ajustada por marca × canal + oscilação semanal), montar.ts (o que a página desenha)
 src/hooks/useClaraLeads.ts    lê vw_clara_lead pela RPC clara_leads_json
 src/pages/RelatorioClara.tsx  página /relatorios/clara (guia própria, sem menu, permissão da aba Relatórios)
@@ -1150,6 +1150,22 @@ avisar). Cortes: celular ≤ 640px, compacto (celular + tablet em pé) ≤ 1023p
 ---
 
 ## 9. Histórico de mudanças
+
+### 2026-12-18 — Relatório Clara × bot: corte em 14/12 em todas as marcas, visível na tela
+
+Pedido do Junior, enquanto o Maicon não manda as datas oficiais: **data de corte 14/12/2026 para as 6 marcas**
+(antes do corte = lado do bot; a partir dele = lado da Clara; sem transição). Substitui as datas por marca tiradas
+do Ingresso da Cadência e o início da Clara em 15/12 (entrada de 17/12 (2)); a janela da decisão passa a ser
+14/12 a 08/02, veredito em 16/02. O termômetro do Odonto Legacy usa o mesmo corte. Lead antes do corte que já foi
+atendido pela Clara (Eletrovias desde 02/12, Inpot e B2Case desde 04–05/12) fica fora dos dois lados.
+
+A data de corte de cada marca aparece no topo da página (bloco "Data de corte", com a explicação e uma linha por
+marca), no cabeçalho e na tabela por marca (coluna "Data de corte"). Quando as datas oficiais chegarem, mudam só os
+cortes em `src/constants/claraCortes.ts` (`fimBot`/`inicioClara` podem ser diferentes; o meio vira transição).
+
+Conferido em 18/12 (SQL sobre `dash_vendas`/`dash_etapas` × página, 6/6 marcas iguais): lado do bot com 7 dias
+completos Eletrovias 889 / 14,3%, Inpot 218 / 15,6%, Lisô 150 / 2,7%, B2Case 207 / 7,2%, Viva 112 / 3,6%,
+Oral Unic 106 / 3,8%. Clara: 30 leads desde 14/12, nenhum com 7 dias ainda.
 
 ### 2026-12-17 (2) — Relatório Clara × bot na aba Relatórios
 

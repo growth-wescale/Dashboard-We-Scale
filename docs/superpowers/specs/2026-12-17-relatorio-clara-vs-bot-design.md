@@ -1,5 +1,7 @@
 # Relatório "Clara × bot" — desenho
 
+> **Atualização 18/12/2026 (Junior):** data de corte única, **14/12/2026**, para as 6 marcas e o termômetro, sem transição. Substitui as datas por marca de 5.3 e o início da Clara em 15/12 de 5.11; a janela da decisão passa a ser 14/12 a 08/02. A data de corte de cada marca aparece na página.
+
 Data: 17/12/2026 · Pedido do Junior · Área: Vendas › Relatórios
 
 ## 1. Intenção

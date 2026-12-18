@@ -75,16 +75,28 @@ describe('classificarLeads: grupos', () => {
     expect(res.find(l => l.row === b)).toMatchObject({ grupo: 'clara', motivoFora: null, abertoPor: 'clara' })
   })
 
-  it('entre o fim do bot e 15/12 é transição', () => {
+  it('antes do corte, aberto pela Clara, fica fora (não é bot)', () => {
     const r = linha({ marca: 'Eletrovias', data_novo_mql: '2026-12-05T15:00:00Z' })
-    expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'fora', motivoFora: 'transicao' })
+    expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'fora', motivoFora: 'clara_no_antes' })
   })
 
-  it('MQL às 23h30 de 14/12 em Brasília é transição, não Clara (Review Focus 1)', () => {
-    const r = linha({ data_novo_mql: '2026-12-15T02:30:00Z' })
+  it('com intervalo entre fim do bot e início da Clara, o meio é transição', () => {
+    const r = linha({ data_novo_mql: '2026-12-10T15:00:00Z' })
+    const cortes = [{ marca: 'Inpot', inicioAntes: '2026-09-01T00:00:00-03:00', fimBot: '2026-12-04T00:00:00-03:00', inicioClara: '2026-12-14T00:00:00-03:00' }]
+    expect(classificarLeads({ rows: [r], eventos: [], clara: [vista(r, { aberto_por: 'clara' })], cortes, hoje: '2026-12-31' })[0])
+      .toMatchObject({ grupo: 'fora', motivoFora: 'transicao' })
+  })
+
+  it('MQL às 23h30 de 13/12 em Brasília fica antes do corte, não na Clara (Review Focus 1)', () => {
+    const r = linha({ data_novo_mql: '2026-12-14T02:30:00Z' })
     expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({
-      grupo: 'fora', motivoFora: 'transicao', mqlDia: '2026-12-14',
+      grupo: 'fora', motivoFora: 'clara_no_antes', mqlDia: '2026-12-13',
     })
+  })
+
+  it('MQL às 00h30 de 14/12 em Brasília já é da Clara', () => {
+    const r = linha({ data_novo_mql: '2026-12-14T03:30:00Z' })
+    expect(um([r], [vista(r, { aberto_por: 'clara' })])[0]).toMatchObject({ grupo: 'clara', mqlDia: '2026-12-14' })
   })
 
   it('lead que já tinha negócio fica fora, mesmo aberto pela Clara', () => {

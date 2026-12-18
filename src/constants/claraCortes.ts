@@ -2,13 +2,13 @@
  * Datas do relatório Clara × bot (Vendas › Relatórios › Clara × bot).
  * Desenho: docs/superpowers/specs/2026-12-17-relatorio-clara-vs-bot-design.md
  *
- * - `fimBot`: quando o bot deixou de abrir a conversa na marca. Valores tirados do
- *   fluxo "Cadência - Ingresso na Cadência" do TI (IF por marca com data de corte).
- *   Quando o Maicon mandar as datas oficiais, só este campo muda.
- * - `inicioClara`: versão de referência da Clara (v5, 15/12/2026), decisão do Junior em
- *   17/12. Lead com MQL entre `fimBot` e `inicioClara` fica fora da conta (transição).
- * - `inicioAntes`: começo da comparação do lado do bot: 90 dias antes de `fimBot`; na
- *   Eletrovias, a 1ª sessão de R1 em LIVE (04/11/2026), que mudou o jeito de agendar.
+ * - Data de corte: **14/12/2026 em todas as marcas** (Junior, 18/12). MQL antes do corte é
+ *   o lado do bot; a partir dele, o lado da Clara. Quando o Maicon (TI) mandar as datas
+ *   oficiais por marca, só `fimBot`/`inicioClara` de cada marca mudam.
+ * - `fimBot` e `inicioClara` podem ser diferentes: o que fica entre os dois é transição e
+ *   não entra na conta. Hoje são iguais (sem transição).
+ * - `inicioAntes`: começo do lado do bot: 90 dias antes do corte; na Eletrovias, a 1ª
+ *   sessão de R1 em LIVE (04/11/2026), que mudou o jeito de agendar.
  *
  * Marca como chega nas bases ao vivo (já com o apelido: Odonto Legacy = 'Odonto Scale').
  */
@@ -24,8 +24,8 @@ export interface CorteMarca {
   inicioClara: string
 }
 
-/** Versão de referência da Clara: só conta a partir daqui (Junior, 17/12/2026). */
-export const INICIO_CLARA = '2026-12-15T00:00:00-03:00'
+/** Data de corte (Junior, 18/12/2026): a Clara conta a partir daqui, em todas as marcas. */
+export const INICIO_CLARA = '2026-12-14T00:00:00-03:00'
 
 /** Lado do bot: quantos dias antes de `fimBot`. */
 export const DIAS_ANTES = 90
@@ -49,32 +49,27 @@ function corte(marca: string, fimBot: string, inicioAntes?: string): CorteMarca 
 }
 
 export const CORTES_CLARA: readonly CorteMarca[] = [
-  // LP nova junto com a Clara; leads de 02 a 08/12 ficaram sem cadência (bug do Ingresso).
-  corte('Eletrovias', '2026-12-02T15:37:00-03:00', '2026-11-04T00:00:00-03:00'),
-  corte('Inpot', '2026-12-04T04:22:00-03:00'),
-  corte('Lisô Laser', '2026-12-04T23:02:00-03:00'),
-  corte('B2Case', '2026-12-04T23:54:00-03:00'),
-  // "Clara Viva" própria de 05 a 14/12; a Clara única entrou em 15/12.
-  corte('Viva', '2026-12-05T00:40:00-03:00'),
-  // Oral Unic só abria pela cadência até a v5 (15/12). Hora exata a confirmar com o Maicon.
-  corte('Oral Unic', '2026-12-15T00:00:00-03:00'),
+  // LP nova junto com a Clara (02/12); leads de 02 a 08/12 ficaram sem cadência (bug do Ingresso).
+  corte('Eletrovias', INICIO_CLARA, '2026-11-04T00:00:00-03:00'),
+  corte('Inpot', INICIO_CLARA),
+  corte('Lisô Laser', INICIO_CLARA),
+  corte('B2Case', INICIO_CLARA),
+  corte('Viva', INICIO_CLARA),
+  corte('Oral Unic', INICIO_CLARA),
 ]
 
 /** Odonto Legacy não tem Clara: termômetro de dezembro, fora do veredito. */
-export const CORTE_TERMOMETRO: CorteMarca = {
-  ...corte('Odonto Scale', '2026-12-04T00:00:00-03:00'),
-  inicioClara: '2026-12-04T00:00:00-03:00',
-}
+export const CORTE_TERMOMETRO: CorteMarca = corte('Odonto Scale', INICIO_CLARA)
 
-/** Decisão em data marcada (Junior, 17/12): MQL da Clara de 15/12 a 08/02, veredito em 16/02. */
-export const JANELA_DECISAO = { de: '2026-12-15', ate: '2027-02-08' } as const
+/** Decisão em data marcada (Junior, 17/12): MQL da Clara do corte (14/12) a 08/02, veredito em 16/02. */
+export const JANELA_DECISAO = { de: '2026-12-14', ate: '2027-02-08' } as const
 export const DATA_DECISAO = '2027-02-16'
 
 /** Versões do texto da Clara, marcadas no gráfico semana a semana. */
 export const VERSOES_CLARA: readonly { dia: string; rotulo: string }[] = [
   { dia: '2026-12-08', rotulo: 'Prompt comum + fichas' },
   { dia: '2026-12-10', rotulo: 'Abertura corrigida, texto v4' },
-  { dia: '2026-12-15', rotulo: 'v5 (referência) + Oral Unic e Viva' },
+  { dia: '2026-12-15', rotulo: 'v5 + Oral Unic e Viva' },
 ]
 
 /**

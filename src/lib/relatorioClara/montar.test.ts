@@ -119,6 +119,13 @@ describe('montarRelatorioClara', () => {
     expect(d.caminho.abertos).toBe(0)
   })
 
+  it('lista a data de corte de cada marca', () => {
+    const d = montarRelatorioClara({ rows: [], eventos: [], clara: [], hoje: '2026-12-18' })
+    expect(d.cortes).toHaveLength(6)
+    expect(d.cortes.every(c => c.dia === '2026-12-14')).toBe(true)
+    expect(d.corteUnico).toBe('2026-12-14')
+  })
+
   it('datas de referência', () => {
     const d = montarRelatorioClara({ ...cenario(0.30), hoje: '2026-12-17' })
     expect(d.dataQuatroSemanas).toBe('2027-01-18')
@@ -173,7 +180,8 @@ describe('revisão final', () => {
   it('gráfico semanal mostra a transição aberta pela Clara', () => {
     const b: Base = { rows: [], eventos: [], clara: [] }
     gerar(b, { n: 2, de: '2026-12-10', ate: '2026-12-10', aberto: 'clara', taxaSql: 0 })
-    const semana = montarRelatorioClara({ ...b, hoje: '2026-12-30' }).semanal.find(s => s.semana === '2026-12-07')!
+    const cortes = [{ marca: 'Inpot', inicioAntes: '2026-09-01T00:00:00-03:00', fimBot: '2026-12-04T00:00:00-03:00', inicioClara: '2026-12-14T00:00:00-03:00' }]
+    const semana = montarRelatorioClara({ ...b, hoje: '2026-12-30', cortes }).semanal.find(s => s.semana === '2026-12-07')!
     expect(semana.transicao).toMatchObject({ n: 2, maduros: 2, taxa: 0 })
   })
 

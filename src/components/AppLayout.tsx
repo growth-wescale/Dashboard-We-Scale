@@ -1,21 +1,16 @@
 import { nutricaoAtiva, nutricaoPrevia } from '@/lib/nutricao'
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Activity, Trophy, PresentationIcon, Bell, LogOut, PanelLeftClose, PanelLeftOpen, RefreshCw, TrendingUp, Swords, Play, Menu, Users, Handshake } from 'lucide-react'
+import { LayoutDashboard, Activity, Trophy, PresentationIcon, Bell, LogOut, PanelLeftClose, PanelLeftOpen, RefreshCw, TrendingUp, Snowflake, Play, Pause, Mail, Menu, Users, Handshake } from 'lucide-react'
 import { Sidebar, type SidebarItem } from '@/components/ui/Sidebar'
 import { AiChat } from '@/components/AiChat'
 import { supabase } from '@/lib/supabase'
 import { ThemeToggle } from '@/components/ui/v2/ThemeToggle'
-import { useGpMode } from '@/hooks/useGpMode'
+import { Paisagem, Noel, Envelope, Carta } from './Natal'
 import { useAcesso } from '@/contexts/AcessoContext'
 import { whatsappAtivo } from '@/lib/previaWhatsapp'
 import { MessageCircle } from 'lucide-react'
 import { PERM_GERENCIAR_USUARIOS, ROTA_ACESSOS, permissaoDaRota } from '@/lib/permissoes'
-import { OctagonIntro } from '@/components/octogono/OctagonIntro'
-import { OctagonStrip } from '@/components/octogono/OctagonStrip'
-import { OctagonOverviewVisibility } from '@/components/octogono/OctagonOverviewVisibility'
-import { PoatanCard } from '@/components/octogono/PoatanCard'
-import { OctagonPageBanner } from '@/components/octogono/OctagonPageBanner'
 import { useMediaQuery, MQ_COMPACTO } from '@/hooks/useMediaQuery'
 
 // ── Context ────────────────────────────────────────────────────────────────
@@ -32,9 +27,6 @@ export const MarcaContext = createContext<MarcaContextType>({
 export function useMarcaSelecionada() {
   return useContext(MarcaContext)
 }
-
-const OctThemeContext = createContext(false)
-export function useOctTheme() { return useContext(OctThemeContext) }
 
 // ── Nav items ──────────────────────────────────────────────────────────────
 const BRANDS_SUB = [
@@ -182,10 +174,17 @@ export function AppLayout({ children }: AppLayoutProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [compacto, gavetaAberta])
   const [syncing, setSyncing] = useState(false)
-  const { gpAtivo, toggleGp, replayIntro } = useGpMode()
-  // A S&OP desmonta a abertura, mas não deve apagar o registro de exibição.
-  const [introShown, setIntroShown] = useState(false)
-  const markIntroShown = useCallback(() => setIntroShown(true), [])
+  const [natal, setNatal] = useState(() => {
+    try { return localStorage.getItem('ws-natal-2026') !== 'off' } catch { return true }
+  })
+  const [pausado, pausar] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [carta, abrirCarta] = useState(false)
+  const activeKey = getActiveKey(location.pathname)
+  const ativo = natal && activeKey !== 'sop'
+  function alternarNatal() {
+    setNatal(!natal)
+    try { localStorage.setItem('ws-natal-2026', natal ? 'off' : 'on') } catch { /* sessão local */ }
+  }
 
   // Menu segue o controle de acessos: some o que o papel não libera. Pessoa
   // limitada a marcas vê só os sub-itens delas em Saúde da Marca.
@@ -233,18 +232,9 @@ export function AppLayout({ children }: AppLayoutProps) {
     })
   }
 
-  const activeKey = getActiveKey(location.pathname)
   const isSaude = activeKey === 'saude'
   const isVendas = activeKey === 'vendas'
   const isRepasse = activeKey === 'repasse'
-  const octAtivo = gpAtivo && activeKey !== 'sop'
-  const [overviewHidden, setOverviewHidden] = useState(true)
-  const isOverview = location.pathname === '/'
-  useEffect(() => {
-    if (!isOverview) setOverviewHidden(true)
-  }, [isOverview])
-  const overviewTheme = octAtivo && !(isOverview && overviewHidden)
-
   function handleNav(key: string) {
     setGavetaAberta(false)
     if (key === 'geral') navigate('/')
@@ -290,7 +280,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   const footer = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {octAtivo && <PoatanCard />}
+      {ativo && <Envelope abrir={() => abrirCarta(true)} />}
       <button
         onClick={handleSignOut}
         style={{
@@ -320,10 +310,12 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <MarcaContext.Provider value={{ activeBrand, setActiveBrand }}>
-    <OctThemeContext.Provider value={overviewTheme}>
+
       <div
         style={{ minHeight: '100vh', background: 'var(--ws-bg)', display: 'flex' }}
-        data-oct-theme={octAtivo ? 'true' : undefined}
+        className={ativo ? 'natal' : undefined}
+        data-inverno={ativo && (isSaude || activeKey === 'geral') ? activeKey : undefined}
+        data-pausa={pausado}
         {...(isSaude ? { 'data-brand': activeBrand } : {})}
       >
         <Sidebar
@@ -334,6 +326,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           activeSub={isSaude ? activeBrand : isVendas ? getVendasActiveSub(location.pathname) : isRepasse ? getRepasseActiveSub(location.pathname) : null}
           onSelectSub={handleSubNav}
           footer={footer}
+          ornament={ativo && menuAberto ? <Noel /> : null}
           open={menuAberto}
           style={compacto ? { zIndex: 950, height: 'calc(100dvh - 24px)' } : undefined}
         />
@@ -400,25 +393,12 @@ export function AppLayout({ children }: AppLayoutProps) {
                 }}
               />
             </button>
-            <button
-              onClick={toggleGp}
-              className="oct-toggle-btn"
-              data-active={gpAtivo}
-              title={gpAtivo ? 'Modo Octógono ativo · clique para desativar' : 'Ativar Modo Octógono'}
-              aria-pressed={gpAtivo}
-            >
-              <Swords size={17} />
-            </button>
-            {octAtivo && (
-              <button
-                onClick={replayIntro}
-                title="Rever abertura do Octógono"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ws-text-secondary)', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 8 }}
-              >
-                <Play size={16} />
-              </button>
-            )}
-            <ThemeToggle />
+            <button className="nx-control" onClick={alternarNatal} title={natal ? 'Desativar Natal' : 'Ativar Natal'} aria-pressed={natal}><Snowflake size={18}/></button>
+            {ativo && <>
+              <button className="nx-control" onClick={()=>pausar(!pausado)} title={pausado ? 'Retomar animações' : 'Pausar animações'}>{pausado ? <Play size={16}/> : <Pause size={16}/>}</button>
+              <button className="nx-control" title="Rever homenagem" onClick={()=>abrirCarta(true)}><Mail size={17}/></button>
+            </>}
+            {!ativo && <ThemeToggle />}
             <button className="rs-hide-sm" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ws-text-secondary)', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 8 }}>
               <Bell size={18} />
             </button>
@@ -440,9 +420,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
           </header>
 
-          {octAtivo && isOverview && pode('aba.campanha-metas') && <OctagonOverviewVisibility hidden={overviewHidden} onChange={setOverviewHidden} />}
-          {overviewTheme && pode('aba.campanha-metas') && !location.pathname.startsWith('/gp-setembro') && <OctagonStrip onHide={isOverview ? () => setOverviewHidden(true) : undefined} />}
-          {overviewTheme && <OctagonPageBanner pathname={location.pathname} />}
+          {ativo && (isSaude || activeKey === 'geral') && <Paisagem key={activeKey} saude={isSaude}/>}
           <main style={{ flex: 1, minWidth: 0 }}>
             {children}
           </main>
@@ -450,9 +428,9 @@ export function AppLayout({ children }: AppLayoutProps) {
 
         {/* Assistente flutuante só nas abas de Marketing — fora das abas de Vendas (Junior) */}
         {!isVendas && pode('acao.assistente-ia') && <AiChat />}
-        {octAtivo && <OctagonIntro autoOpen={!introShown} onOpen={markIntroShown} />}
+        {ativo && carta && <Carta fechar={()=>abrirCarta(false)} />}
       </div>
-    </OctThemeContext.Provider>
+
     </MarcaContext.Provider>
   )
 }

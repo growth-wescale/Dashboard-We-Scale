@@ -40,8 +40,8 @@ import { FotoPessoa } from '@/components/ui/FotoPessoa'
 const POOL_PREMIOS = 12000
 type Ciclo = 'semanal' | 'mensal'
 const roundLabel = (text: string) => text
-  .replace(/\bVoltas\b/g, 'Rounds').replace(/\bvoltas\b/g, 'rounds')
-  .replace(/\bVolta\b/g, 'Round').replace(/\bvolta\b/g, 'round')
+  .replace(/\bVoltas\b/g, 'Períodos').replace(/\bvoltas\b/g, 'períodos')
+  .replace(/\bVolta\b/g, 'Período').replace(/\bvolta\b/g, 'período')
 
 const MARCA_COR: Record<string, string> = {
   'Oral Unic':  '#7F0C72',
@@ -100,7 +100,7 @@ function CampanhaDoMes({ mes, onMes }: { mes: string; onMes: (m: string) => void
   )
   const rotuloJanela = janelaLabel(campanha, ciclo, voltasSel)
   const notaJanela = ciclo === 'semanal'
-    ? (mes === '2026-09-01' ? 'meta do(s) round(s) conforme a planilha' : fracoesCloser ? 'meta do(s) round(s) pela distribuição semanal das vendas' : 'meta do(s) round(s) rateada pelos dias')
+    ? (mes === '2026-09-01' ? 'meta do(s) período(s) conforme a planilha' : fracoesCloser ? 'meta do(s) período(s) pela distribuição semanal das vendas' : 'meta do(s) período(s) rateada pelos dias')
     : undefined
 
   const { closers: closersRaw, loading: loadingClosers, error: erroClosers, metasCadastradas } = useMetasClosers(mes, janelas)
@@ -172,7 +172,7 @@ function CampanhaDoMes({ mes, onMes }: { mes: string; onMes: (m: string) => void
     <div className="oct-campaign" style={{ padding: 'var(--page-pad-top) var(--page-pad-x) 48px', background: '#F3F0E8', minHeight: 'calc(100vh - 56px)' }}>
       <PageTop
         title="Campanha de Metas"
-        subtitle={`Arena de metas e incentivos · ${campanha.rotulo} · dia ${dia}/${campanha.diasMes}`}
+        subtitle={`Campanha de metas e incentivos · ${campanha.rotulo} · dia ${dia}/${campanha.diasMes}`}
         titleAside={
           <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
             <SeletorMesCampanha mes={mes} onMes={onMes} />
@@ -267,7 +267,7 @@ function CampanhaDoMes({ mes, onMes }: { mes: string; onMes: (m: string) => void
 
 /* ── Hero Octógono ──────────────────────────────────────────────────────── */
 
-const CAGE_BG = 'repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 1px, transparent 1px 22px), repeating-linear-gradient(-45deg, rgba(255,255,255,.04) 0 1px, transparent 1px 22px)'
+const CAMPAIGN_BG = 'radial-gradient(circle at 80% 20%, #3aa7cc33, transparent 70%)'
 
 function HeroBanner({ volta, totalVoltas, rotuloMes, diasRestantes, cinturao, cinturaoSdr }: {
   volta: number
@@ -279,7 +279,7 @@ function HeroBanner({ volta, totalVoltas, rotuloMes, diasRestantes, cinturao, ci
 }) {
   return (
     <div style={{
-      position: 'relative', background: "#0B0B0D url('/assets/octogono-arena.png') center 42% / cover", borderRadius: 18, overflow: 'hidden',
+      position: 'relative', background: "#0B0B0D var(--fundo-campanha, none) center 42% / cover", borderRadius: 18, overflow: 'hidden',
       padding: 'clamp(20px, 5vw, 28px) clamp(18px, 5vw, 32px)', marginBottom: 20,
       display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 24, alignItems: 'center',
     }}>
@@ -287,24 +287,24 @@ function HeroBanner({ volta, totalVoltas, rotuloMes, diasRestantes, cinturao, ci
       <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 4, background: '#D4AF37' }} />
       <div style={{
         position: 'absolute', top: 0, right: 0, bottom: 0, width: '45%',
-        backgroundImage: CAGE_BG, opacity: .7,
+        backgroundImage: CAMPAIGN_BG, opacity: .7,
         maskImage: 'linear-gradient(to right, transparent, black 55%)',
         pointerEvents: 'none',
       }} />
 
       <div style={{ position: 'relative', zIndex: 1, flex: '1 1 280px', minWidth: 0 }}>
         <div style={{ fontSize: 11, fontWeight: 600, color: '#D4AF37', letterSpacing: 1.5, textTransform: 'uppercase' }}>
-          Octógono We Scale · {rotuloMes}
+          We Scale · {rotuloMes}
         </div>
         <h1 style={{ margin: '8px 0 0', fontFamily: 'var(--font-display)', fontSize: 'clamp(30px, 8vw, 42px)', fontWeight: 600, color: '#fff', lineHeight: 1.05, textTransform: 'uppercase' }}>
-          O octógono é do time.
+          Conquistas do time
         </h1>
         <div style={{ marginTop: 6, fontSize: 14, color: 'rgba(255,255,255,0.7)' }}>
-          Cada semana é um round. Cada resultado aproxima o time da meta.
+           Cada resultado aproxima o time da meta.
         </div>
 
         <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <HeroChip dot="#D4AF37">Round {volta} de {totalVoltas}</HeroChip>
+          <HeroChip dot="#D4AF37">Período {volta} de {totalVoltas}</HeroChip>
           <HeroChip>{diasRestantes} dias para o encerramento</HeroChip>
           <HeroChip>Pool de prêmios · {moneyCompact(POOL_PREMIOS)}</HeroChip>
         </div>
@@ -316,7 +316,7 @@ function HeroBanner({ volta, totalVoltas, rotuloMes, diasRestantes, cinturao, ci
         marginRight: 'clamp(0px, 4vw, 64px)',
       }}>
         <PolePositionCard
-          titulo="Cinturão · Closer"
+          titulo="Destaque · Closer"
           iniciais={cinturao.campeao?.iniciais}
           cor={cinturao.campeao?.cor}
           nome={cinturao.campeao?.nome}
@@ -327,7 +327,7 @@ function HeroBanner({ volta, totalVoltas, rotuloMes, diasRestantes, cinturao, ci
               : `sem vendas em ${cinturao.nomeMesCinturao.toLowerCase()}`}
         />
         <PolePositionCard
-          titulo="Cinturão · SDR"
+          titulo="Destaque · SDR"
           iniciais={cinturaoSdr.campeao?.sdr.iniciais}
           cor={cinturaoSdr.campeao?.sdr.cor}
           nome={cinturaoSdr.campeao?.sdr.nome}
@@ -426,7 +426,7 @@ function CicloVoltas({
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {semanal && (
           <span style={{ fontSize: 11, color: 'var(--ws-text-secondary)' }}>
-            rounds · marque vários para o acumulado
+            períodos · marque vários para o acumulado
           </span>
         )}
         {voltas.map(v => {
@@ -1055,7 +1055,7 @@ function VendedorFoto({
       background: '#141419', height: altura, position: 'relative', overflow: 'hidden',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundImage: CAGE_BG }} />
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundImage: CAMPAIGN_BG }} />
       <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 4, background: cor }} />
       <div style={{
         position: 'relative', zIndex: 1,
@@ -1211,11 +1211,11 @@ function SdrsSection({
             Equipe SDR
           </div>
           <h2 style={{ margin: '4px 0 0', fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 500, color: 'var(--ws-text-primary)' }}>
-            Quem abre o caminho no octógono
+            Desempenho de pré-vendas
           </h2>
           <div style={{ fontSize: 12, color: 'var(--ws-text-secondary)', marginTop: 4 }}>
             SQL, reunião realizada e SAL vs. meta + velocidade de resposta por SDR — {roundLabel(rotuloJanela)}
-            {metaFator !== 1 ? ' · meta rateada pelos dias do(s) round(s)' : ''}
+            {metaFator !== 1 ? ' · meta rateada pelos dias do(s) período(s)' : ''}
           </div>
         </div>
       </div>

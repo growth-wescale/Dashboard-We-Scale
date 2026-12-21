@@ -150,14 +150,14 @@ export function CampanhaMetasTv() {
   ), [closers])
 
   const fatorSdr = ehMes ? 1 : fatorMetaSdr(campanha, voltasSel)
-  const rotuloPeriodo = ehMes ? `Mês de ${campanha.nomeMes}` : (voltaDef?.label ?? '').replace('Volta', 'Round')
-  const deQue = ehMes ? 'do mês' : 'do round'
+  const rotuloPeriodo = ehMes ? `Mês de ${campanha.nomeMes}` : (voltaDef?.label ?? '').replace('Volta', 'Período')
+  const deQue = ehMes ? 'do mês' : 'do período'
   const rankingsOctogono = useMemo(() => rankingOctogono(closers, sdrs, corrida.sdrRealizado, fatorSdr), [closers, sdrs, corrida.sdrRealizado, fatorSdr])
 
   return (
-    <div className="oct-tv-page" style={{
+    <div className="oct-tv-page" data-natal-tv={temaTv()} style={{
       position: 'fixed', inset: 0, overflow: 'hidden', background: BG, color: '#fff',
-      backgroundImage: "linear-gradient(rgba(5,5,7,.94),rgba(5,5,7,.96)),url('/assets/octogono-arena.png')",
+      backgroundImage: "linear-gradient(rgba(2,15,32,.77),rgba(2,15,32,.94)),var(--fundo-tv, none)",
       backgroundSize: 'cover', backgroundPosition: 'center',
       fontFamily: 'var(--font-body)',
       display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', gap: vh(2),
@@ -192,7 +192,7 @@ export function CampanhaMetasTv() {
           loading={loadingClosers}
           {...time}
           titulo={rotuloPeriodo}
-          fimLabel={ehMes ? `fim do mês · ${campanha.diasMes} ${campanha.abrev}` : `fim do round · ${voltaDef?.diaFim ?? ''} ${campanha.abrev}`}
+          fimLabel={ehMes ? `fim do mês · ${campanha.diasMes} ${campanha.abrev}` : `fim do período · ${voltaDef?.diaFim ?? ''} ${campanha.abrev}`}
           pctEsperado={ehMes ? pctDecorridoJanela(campanha, 'mensal', [], dia) : pctDecorridoJanela(campanha, 'semanal', voltasSel, dia)}
         />
 
@@ -200,7 +200,7 @@ export function CampanhaMetasTv() {
           {(['Closer', 'SDR'] as const).map(cargo => {
             const lista = cargo === 'Closer' ? rankingsOctogono.closers : rankingsOctogono.sdrs
             const lider = lista[0]
-            return <div key={cargo}><small>{cargo === 'Closer' ? 'CLOSERS' : 'SDRS'} · TODOS NO OCTÓGONO</small>
+            return <div key={cargo}><small>{cargo === 'Closer' ? 'CLOSERS' : 'SDRS'} · DESEMPENHO DO TIME</small>
               <strong>{lista.length ? lista.map(p => p.nome).join(' · ') : 'Aguardando competidores com meta'}</strong>
               {lider && <span>Líder: {lider.nome} · {Math.round(lider.pct)}%</span>}
             </div>
@@ -263,17 +263,17 @@ function Cabecalho({ volta, totalVoltas, voltaLabel, rotuloMes, nomeMes, diasMes
         <div style={{ width: vh(0.7), height: vh(6.5), background: VERMELHO, borderRadius: 2 }} />
         <div>
           <Link to="/gp-setembro" style={{ textDecoration: 'none', color: VERMELHO, fontSize: vh(1.5), fontWeight: 600, letterSpacing: '.18em', textTransform: 'uppercase' }}>
-            Octógono We Scale · {rotuloMes}
+            We Scale · {rotuloMes}
           </Link>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: vh(4.6), fontWeight: 500, lineHeight: 1 }}>
-            Arena de Performance
+            Performance do time
           </div>
         </div>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: vh(1.2) }}>
         <ModoBotao ativo={modo === 'volta'} rodada={rodada} pausado={pausado} onClick={() => onModo('volta')}>
-          Round {volta} de {totalVoltas} · {voltaLabel.split('·')[1]?.trim()}
+          Período {volta} de {totalVoltas} · {voltaLabel.split('·')[1]?.trim()}
         </ModoBotao>
         <ModoBotao ativo={modo === 'mes'} rodada={rodada} pausado={pausado} onClick={() => onModo('mes')}>
           Mês de {nomeMes}
@@ -282,7 +282,7 @@ function Cabecalho({ volta, totalVoltas, voltaLabel, rotuloMes, nomeMes, diasMes
           {pausado ? '▶ Retomar' : 'Ⅱ Pausar'}
         </button>
         <Link to="/gp-setembro" title="Sair do modo TV (Esc)" style={{ color: TEXTO_2, fontSize: vh(1.45), textDecoration: 'none', whiteSpace: 'nowrap' }}>Sair · Esc</Link>
-        <Chip>{restantes === 0 ? 'Round encerrado' : `${restantes} ${restantes === 1 ? 'dia' : 'dias'} para o encerramento`}</Chip>
+        <Chip>{restantes === 0 ? 'Período encerrado' : `${restantes} ${restantes === 1 ? 'dia' : 'dias'} para o encerramento`}</Chip>
         <div style={{ marginLeft: vh(1.5), textAlign: 'right' }}>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: vh(4), fontWeight: 500, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{hora}</div>
           <div style={{ fontSize: vh(1.3), color: TEXTO_3, marginTop: vh(0.4) }}>atualiza a cada 5 min</div>
@@ -571,4 +571,8 @@ function Placar({ titulo, periodo, unidade, linhas, visual, loading }: {
       </div>
     </section>
   )
+}
+
+function temaTv() {
+  try { return localStorage.getItem('ws-natal-2026') !== 'off' } catch { return true }
 }

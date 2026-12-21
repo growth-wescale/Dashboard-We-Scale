@@ -22,6 +22,7 @@ interface SidebarProps {
   onSelect?: (key: string) => void
   activeSub?: string | null
   onSelectSub?: (key: string) => void
+  ornament?: ReactNode
   footer?: ReactNode
   style?: CSSProperties
   open?: boolean
@@ -34,7 +35,7 @@ interface SidebarProps {
 
 export function Sidebar({
   wordmark = 'We Scale', brandTag, items = [],
-  active, onSelect, activeSub, onSelectSub, footer, style, open = true, variant = 'default',
+  active, onSelect, activeSub, onSelectSub, ornament, footer, style, open = true, variant = 'default',
 }: SidebarProps) {
   const isGlass = variant === 'glass'
   return (
@@ -137,6 +138,7 @@ export function Sidebar({
               </div>
             )
           })}
+          {ornament}
         </div>
 
         {footer && (

@@ -35,7 +35,7 @@ export function OctagonStage({ mes, round, rounds, cinturaoCloser, cinturaoSdr, 
         {cinturaoSdr && <span>Cinturão SDR <b>{cinturaoSdr.nome} · {num(cinturaoSdr.pct)}%</b></span>}
         {action}
       </div>
-      <div className="oct-stage__rounds" aria-label={`Round ${round} de ${rounds}`}>
+      <div className="oct-stage__rounds" aria-label={`Período ${round} de ${rounds}`}>
         <small>ROUND {round} / {rounds}</small>
         <div>{Array.from({ length: rounds }, (_, i) => <i key={i} className={i < round ? 'is-on' : ''} />)}</div>
       </div>
@@ -57,7 +57,7 @@ export function OctagonFightCard({ rankings, mes, loading = false, error = null,
   return (
     <section className="oct-fights" aria-label={title}>
       <div className="oct-fights__arena">
-        <div className="oct-eyebrow">{cargo === 'Closer' ? 'CLOSERS' : 'SDRS'} · TODOS NO OCTÓGONO · {mes}</div>
+        <div className="oct-eyebrow">{cargo === 'Closer' ? 'CLOSERS' : 'SDRS'} · DESEMPENHO DO TIME · {mes}</div>
         {error ? <p className="oct-fights__state" role="alert">Não foi possível carregar a disputa: {error}</p>
           : loading ? <p className="oct-fights__state">Carregando a disputa…</p>
           : competidores.length ? <div className="oct-field">

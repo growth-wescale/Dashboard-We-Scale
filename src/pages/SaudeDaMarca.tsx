@@ -321,7 +321,7 @@ function buildAcqFunnel(b: BrandData, media: MediaDailyRaw[]) {
 
 // ── SUI primitives (saude-ui.jsx) ─────────────────────────────────────────────
 function SCard({ children, style, pad=20 }: { children: ReactNode; style?: CSSProperties; pad?: number }) {
-  return <div style={{ background:'var(--ws-surface)', border:'1px solid var(--ws-border)', borderRadius:16, boxShadow:'var(--shadow-sm)', padding:pad, ...style }}>{children}</div>
+  return <div className="nx-panel" style={{ background:'var(--ws-surface)', border:'1px solid var(--ws-border)', borderRadius:16, boxShadow:'var(--shadow-sm)', padding:pad, ...style }}>{children}</div>
 }
 
 function CardTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
@@ -1670,7 +1670,7 @@ function SMOverview({ b, bCompare, compareLabel, compareEnabled, channels, acqFu
 
   return (
     <div>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(5, 1fr)', gap:16, marginBottom:24 }}>
+      <div className="nx-kpis" style={{ display:'grid', gridTemplateColumns:'repeat(5, 1fr)', gap:16, marginBottom:24 }}>
         <div style={{ background:'var(--ws-surface)', border:'1px solid var(--ws-border)', borderRadius:12, boxShadow:'var(--shadow-sm)', padding:'16px 18px' }}>
           <div style={{ fontSize:12.5, color:'var(--ws-text-secondary)', fontWeight:500 }}>Investimento</div>
           <div style={{ fontFamily:'var(--font-display)', fontWeight:600, fontSize:24, marginTop:4, fontVariantNumeric:'tabular-nums' }}>{money(b.invest)}</div>

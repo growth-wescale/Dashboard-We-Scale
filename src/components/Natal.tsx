@@ -34,10 +34,10 @@ export function Carta({fechar}:{fechar:()=>void}) {
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{const el=ref.current!; el.showModal(); return ()=>el.close()},[])
   return <dialog className="nx-letter" ref={ref} onCancel={fechar} aria-label="Mensagem de Natal">
-    <p>A você que está aqui vindo conferir os números do nosso período de férias coletivas, quero agradecer imensamente pelo ano, pelas batalhas vencidas em conjunto, pelos amigos, pela liderança próxima, pelas vitórias e pelos desafios que juntos superados.</p>
-    <p>Que 2027 seja o nosso ano de colheita daquilo que começamos a construir em 2026 e continuaremos juntos a construir e colher os frutos dessa jornada.</p>
-    <p>Meus sinceros parabéns a meta batida, que com muito suor e dedicação alcançamos!!</p>
-    <p>Um feliz natal e próspero ano novo a todos, muito obrigado!</p>
+    <p>A você, que veio conferir os números durante as nossas férias coletivas, quero agradecer imensamente por este ano. Agradeço pelas amizades que fizemos, pela liderança próxima, pelas batalhas que vencemos, pelas vitórias que celebramos e pelos desafios que superamos juntos.</p>
+    <p>Que 2027 seja o nosso ano de colheita! Que possamos colher os frutos do que plantamos em 2026 e continuar construindo juntos essa história.</p>
+    <p>Meus sinceros parabéns a todos pela meta que alcançamos com tanto suor e dedicação!</p>
+    <p>Desejo a todos um feliz Natal e um próspero ano novo! Muito obrigado!</p>
     <button onClick={fechar}>Entrar no Dashboard</button>
   </dialog>
 }

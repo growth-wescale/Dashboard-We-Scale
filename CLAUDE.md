@@ -12,6 +12,9 @@ Consultar o vault `/Users/gablimas/Library/Mobile Documents/iCloud~md~obsidian/D
 
 ## 1. O que é
 
+### Natal 2026
+AppLayout usa Natal.tsx e natal.css, com 13 artes em public/natal. Ativo por padrão, preferência ws-natal-2026 e botão de pausa. Visão Geral com Fábrica de Presentes e Saúde da Marca com Guardião. S&OP excluída. Envelope abre a carta diretamente até a integração do vídeo.
+
 Dashboard de performance de **marketing e vendas** da We Scale. Duas áreas com
 donos diferentes convivendo no mesmo app:
 
@@ -7781,3 +7784,7 @@ Gabriel aprovou a parcela de R$ 211.364 de Legacy no anual. O contrato de 13/11 
 A rota e a permissão existentes foram preservadas. O build normal mantém o gateway da ouro com o novo nome. A prévia de campanhas usa uma flag exclusiva de localhost. A versão por ID do RD separa os relatórios da leitura por modelo e calcula R$ 0,45 por envio confirmado, incluindo testes no custo. O CSV nominal restrito deduplica telefones e exige correspondência de ID e telefone para exibir e-mail.
 
 Conferência local com dados reais e sessão de teste sobre o inventário de 15/12. Conferidos resumo, lista, exportação por marca e consolidado. Acesso real do operador ainda sem QA na sessão do usuário. As duas rotas de descoberta e detalhe v1 seguem em 403. Não ativar leitura nominal em produção pelo merge. Procedimento em `server/whatsapp_previa/README.md`.
+
+
+### 20/12/2026 — Tema natalino
+Prévia aprovada por Gabriel. Substituição visual do UFC no layout, Campanha e TV, mantendo regras, fotos e rankings. Build e 1.556 testes locais na base a7c1120. QA visual prévia com dados simulados nas duas telas de Marketing. Sem alteração de banco.

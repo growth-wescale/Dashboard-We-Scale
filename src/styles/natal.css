@@ -1,0 +1,125 @@
+.natal{--fundo-campanha:url('/natal/fabrica.webp')}
+.natal[data-inverno]{
+ --ws-bg:#02152d;--ws-surface:#092443;--ws-border:#426184;--ws-border-strong:#6686a6;
+ --ws-text-primary:#f6faff;--ws-text-secondary:#cbdeef;--status-risco:#ff7987;--status-positivo:#37e0cf;
+ --status-risco-bg:#501e31;--status-positivo-bg:#063d44;--status-atencao-bg:#52350c;
+ --brand-accent:#42d8cf;--brand-accent-contrast:#03172c;--fw-metric:650;--fw-title:650;
+ color:#f6faff;color-scheme:dark
+}
+.natal[data-inverno] header{background:#03142df5!important}
+.natal[data-inverno] :is(button,select,input){font-family:inherit}
+.natal[data-inverno] [data-brand=eletrovias],.natal[data-inverno][data-brand=eletrovias]{--brand-accent:#ff8046}
+.natal[data-inverno] [data-brand=oral-unic],.natal[data-inverno][data-brand=oral-unic]{--brand-accent:#e899da}
+.nx-control{border:none;background:none;color:var(--ws-text-secondary);cursor:pointer;padding:5px;display:flex;border-radius:7px}
+.nx-control:hover{background:#96b5cb40}
+.natal [data-nav=glass]{
+ --sb-bg:radial-gradient(ellipse at 60% 47%,#10392c,#031b16 70%);--sb-item-active-bg:linear-gradient(135deg,#fff2bc,#f7bf53 55%,#ebac45);--sb-item-active-text:#231801;--sb-text-muted:#f6fff9;--sb-texture-opacity:0;
+ border:1px solid #536449;z-index:20;--fw-wordmark:700;--fw-strong:600
+}
+.natal [data-nav]::before,.natal [data-nav]::after{content:'';position:absolute;pointer-events:none;top:-65px;width:195px;height:130px;background:url('/natal/pinho.webp') center/contain no-repeat;left:-23px;rotate:-9deg}
+.natal [data-nav]::after{left:auto;right:-78px;top:-34px;rotate:44deg;animation:nx-shine 2s ease-in-out infinite alternate}
+.natal [data-nav]>div:last-child>div:first-child{padding-top:12px!important}
+.natal [data-nav]>div:last-child>div:last-child{margin-top:0!important;padding-top:4px!important;border:none!important}
+.natal [data-nav]>div:last-child>div:nth-child(2)>div:not(.nx-shaft){flex-shrink:0}
+.nx-shaft{position:relative;flex:1;overflow:hidden;pointer-events:none;container-type:size}
+.nx-shaft:before{content:'';position:absolute;top:0;bottom:0;right:15%;width:4px;background:repeating-linear-gradient(42deg,#982620 0 3px,#ff7251 4px 5px);mask-image:linear-gradient(transparent,#000 9%,#000 92%,transparent)}
+.nx-santa{position:absolute;width:min(98%,76cqh);aspect-ratio:1131/1391;left:85%;transform:translate(-85%,-50%);top:50%;animation:nx-down 24s -1s infinite}
+.nx-santa img,.nx-mage img{position:absolute;width:100%;inset:0}
+.nx-santa img:first-child{clip-path:polygon(0 20%,26% 18%,26% 0,100% 0,100% 100%,0 100%)}
+.nx-santa img+img{clip-path:polygon(0 0,26% 0,26% 19%,0 21%);transform-origin:17% 19%;animation:nx-wave 4s infinite}
+.nx-mail{height:clamp(105px,19vh,184px);width:100%;cursor:pointer;position:relative;background:url('/natal/cartao.webp') center 25%/contain no-repeat,linear-gradient(#02151000,#031511);border:0;border-radius:16px;color:#261302}
+.nx-mail span,.nx-letter button{display:inline-block;background:linear-gradient(#fff4bd,#f6b84e);padding:7px 17px;border:1px solid #f7cc70;border-radius:10px;font-weight:650;color:#281a05;cursor:pointer}
+.nx-mail span{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);white-space:nowrap}
+.nx-mail:hover span{box-shadow:0 0 22px #ffce69a0}
+.nx-letter{margin:auto;width:min(92vw,630px);max-height:88dvh;padding:clamp(24px,5vw,54px);color:#412616;background:#fff6dd;border:5px double #b08b41;border-radius:16px;font:clamp(17px,2vw,21px)/1.53 Georgia}
+.nx-letter::backdrop{background:#010c1ce6;backdrop-filter:blur(6px)}
+.nx-letter button{font:600 15px system-ui}
+.nx-hero{position:relative;overflow:hidden;pointer-events:none;height:clamp(160px,14vw,255px);background:url('/natal/fabrica.webp') center 83%/cover}
+.nx-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#02152dbc,transparent 50%),linear-gradient(transparent 76%,#02152d)}
+.nx-forest{background-image:url('/natal/floresta.webp');background-position:center 64%}
+.nx-forest strong{position:absolute;left:clamp(16px,2.3vw,38px);bottom:20%;font-size:clamp(22px,2vw,36px);letter-spacing:-.035em;z-index:1;text-transform:uppercase}
+.nx-mage{position:absolute;height:94%;aspect-ratio:2;bottom:-2%;right:4%}
+.nx-mage img:first-child{clip-path:polygon(0 0,80% 0,82% 70%,100% 70%,100% 100%,0 100%)}
+.nx-mage img+img{clip-path:polygon(80% 0,100% 0,100% 71%,82% 71%);transform-origin:89% 70%;animation:nx-staff 4s infinite alternate ease-in-out}
+.nx-aurora{position:absolute;inset:0;background:radial-gradient(ellipse,#03ffbf60,transparent 60%);mix-blend-mode:screen;animation:nx-wind 8s infinite alternate ease-in-out}
+.nx-flight{position:absolute;width:19%;top:-10%;filter:drop-shadow(0 0 2px #ffcb7370);animation:nx-fly 29s -10s linear infinite}
+.nx-part{position:absolute;inset:0;pointer-events:none}
+.nx-part i{position:absolute;width:3px;height:3px;border-radius:100%;background:white;box-shadow:0 0 6px #acdeff;animation:nx-fall linear infinite}
+.nx-magic{inset:29% 91% 64% 7%}
+.nx-magic i{animation-name:nx-trail;box-shadow:0 0 6px 1px #4ceaff}
+.nx-glow{inset:22% 16% 24%}
+.nx-glow i{animation:nx-glitter ease-in-out infinite alternate;box-shadow:0 0 6px 2px gold}
+.natal .nx-overview>div:first-child{flex-direction:column;margin-top:-110px;position:relative;gap:31px!important}
+.natal .nx-overview h1{font-weight:700!important}
+.natal :is(.nx-kpis>div,.nx-panel){position:relative;min-width:0;border-radius:16px!important;border-color:#7a9abb!important;background:linear-gradient(140deg,#10355a,#071d36)!important;box-shadow:inset 0 1px 2px #c8e8ff38,0 6px 16px #0002!important}
+.natal .nx-kpis>div{padding:18px 15px 27px!important;background:url('/natal/neve.webp') left -2px bottom -17px/85px auto no-repeat,linear-gradient(145deg,#0d3359,#061a34)!important}
+.natal :is(.nx-kpis>div,.nx-panel)::before{content:'';position:absolute;pointer-events:none;right:-3px;top:-26px;width:94px;height:62px;background:url('/natal/gelo.webp') center/contain no-repeat;transform:scaleY(.68);transform-origin:center}
+.natal .nx-panel::before{top:-22px;width:105px;transform:scaleY(.5)}
+.natal .nx-kpis>div:nth-child(even)::before{width:77px}
+.natal .nx-kpis>div:after,.natal .nx-compare:after{position:absolute;bottom:0;right:0;width:102px;height:67px;pointer-events:none;background:center bottom/contain no-repeat}
+[data-inverno=geral] .nx-kpis>div:nth-child(3),[data-inverno=saude] .nx-kpis>div:first-child,.natal .nx-kpis>div:nth-child(4),[data-inverno=saude] .nx-kpis>div:last-child{padding-bottom:65px!important}
+[data-inverno=geral] .nx-kpis>div:nth-child(3):after{content:'';background-image:url('/natal/doende.webp');animation:nx-walk 6s infinite alternate}
+[data-inverno=geral] .nx-kpis>div:nth-child(4):after,[data-inverno=saude] .nx-kpis>div:last-child:after{content:'';background-image:url('/natal/boneco.webp')}
+[data-inverno=saude] .nx-kpis>div:first-child:after{content:'';background-image:url('/natal/luneta.webp');animation:nx-look 8s infinite}
+.natal .nx-compare{padding-right:80px}
+.natal .nx-compare:after{content:'';top:7px;right:10px;width:85px;height:56px;background-image:url('/natal/rena.webp');animation:nx-peek 11s infinite}
+@keyframes nx-fall{from{top:-5%}to{top:105%;translate:24px 0}}
+@keyframes nx-fly{from{left:-23%;translate:0 18%}to{left:104%;translate:0 -22%}}
+@keyframes nx-trail{to{translate:-23vw -3vw;opacity:0}}
+@keyframes nx-wind{from{translate:-40% -25%}to{translate:20% -30%}}
+@keyframes nx-shine{to{filter:brightness(1.6)}}
+@keyframes nx-glitter{to{opacity:.05;scale:.55}}
+@keyframes nx-staff{to{rotate:3deg}}
+@keyframes nx-wave{0%,45%,100%{rotate:0deg}10%,30%{rotate:8deg}20%,40%{rotate:-5deg}}
+@keyframes nx-down{0%{top:-55%}11%,80%{top:50%}94%{top:160%}94.01%,99.99%{top:-55%}100%{top:-55%}}
+@keyframes nx-walk{to{translate:-22% -2px}}
+@keyframes nx-look{50%{rotate:-4deg}}
+@keyframes nx-peek{0%,65%,100%{clip-path:inset(0)}78%,87%{clip-path:inset(100% 0 0)}}
+.natal[data-pausa=true] :is(.nx-part i,.nx-aurora,.nx-santa,.nx-santa img,.nx-flight,.nx-mage img),.natal[data-pausa=true] [data-nav]::after,.natal[data-pausa=true] .nx-kpis>div:after,.natal[data-pausa=true] .nx-compare:after{animation-play-state:paused}
+.natal[data-pausa=true] .nx-santa{animation:none}
+@media(max-width:1250px){.natal .nx-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-height:780px){.nx-mail{height:88px;background-position:center top;background-size:130px auto}.natal [data-nav]>div:last-child>div:last-child>div{gap:2px!important}}
+@media(max-width:700px){
+ .natal .nx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .nx-mage{height:auto;width:58%;right:0}.nx-forest strong{width:43%;font-size:19px;left:14px}
+ .nx-flight{width:36%}.nx-hero{height:140px}.nx-factory{background-position:75% bottom}
+ .natal header{gap:6px!important}.nx-control{padding:3px}.natal .nx-kpis>div{overflow-wrap:anywhere}
+}
+.natal [data-nav]::before{background:url('/natal/pinho.webp') center/contain no-repeat;top:-55px}
+.natal [data-nav]>div:last-child::before{content:'';position:absolute;pointer-events:none;top:-25px;right:15%;width:3px;height:100%;background:repeating-linear-gradient(42deg,#982620 0 3px,#ff7251 4px 5px);z-index:-1}
+.natal [data-nav]>div:last-child{isolation:isolate}
+.natal [data-nav]>div:last-child::before{right:-7px;mask-image:linear-gradient(black 5%,#0008 23%,transparent 34%)}
+.natal .nx-shaft{min-height:90px}
+.natal[data-inverno=saude] .nx-mail{height:clamp(80px,12vh,138px)}
+.natal[data-inverno=saude] .nx-kpis>div:nth-child(4){padding-bottom:26px!important}
+.natal .nx-kpis>div::before{animation:nx-buildup 8s ease-out both}
+@keyframes nx-buildup{from{clip-path:inset(50% 22% 0 12%)}to{clip-path:inset(0)}}
+.natal[data-pausa=true] .nx-kpis>div::before{animation:none}
+.natal .nx-forest strong{font-weight:700!important}
+.natal .nx-panel:before{right:8px;top:-20px}
+.natal .nx-kpis>div:before{top:-29px;transform:scaleY(.74)}
+.natal .nx-compare:after{top:12px}
+.natal .oct-fights__arena{background:linear-gradient(125deg,#041631,#103453)}
+.nx-mage img+img{animation-duration:5s}
+@media(max-width:700px){
+.natal .nx-forest strong{max-width:125px;line-height:1.1}
+.natal .nx-kpis>div{padding-left:11px!important;padding-right:11px!important}
+.natal .nx-kpis>div span{flex-wrap:wrap}
+.natal .nx-panel{max-width:100%;overflow-x:auto}
+}
+
+[data-natal-tv=true]{--fundo-tv:url('/natal/fabrica.webp')}
+.natal .nx-kpis>div:first-child{border-color:#dfc282!important}
+.natal .nx-kpis>div{font-variant-numeric:tabular-nums}
+.natal .nx-kpis>div span[style*="--fs-metric"]{font-weight:650!important}
+.natal .nx-panel .nx-compare,.natal .nx-panel h2{font-weight:600!important}
+.natal .nx-hero{box-shadow:inset 0 -10px 25px #02152d}
+@media(max-width:700px){.nx-hero.nx-forest strong{width:34%;font-size:18px}.natal .nx-kpis>div:after{max-width:80%}}
+
+.natal .nx-shaft:before{mask-image:linear-gradient(transparent,#000 4%,#000 92%,transparent)}
+.natal .nx-hero .nx-snow i:nth-child(3n){width:2px;height:2px;opacity:.75}
+.natal .nx-hero .nx-snow i:nth-child(5n){width:5px;height:5px;filter:blur(1px)}
+.natal .nx-kpis>div:nth-child(2n):before{right:6px;top:-28px}
+.natal .nx-kpis>div:nth-child(3n):before{width:121px;right:0}
+.natal .nx-kpis>div:nth-child(3n+1):before{right:10px}
+.natal .nx-mail:focus-visible,.nx-control:focus-visible{outline:2px solid #ffce69}

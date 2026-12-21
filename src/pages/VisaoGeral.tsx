@@ -30,8 +30,6 @@ import { MultiSelect } from '@/components/ui/MultiSelect'
 import { useAcesso } from '@/contexts/AcessoContext'
 import { restringirMarcas } from '@/lib/permissoes'
 import { previousMonthSameRange, computeDeltaPct, formatCompareLabel, type DateRange } from '@/lib/periodCompare'
-import { useOctTheme } from '@/components/AppLayout'
-import { OctagonOverview } from '@/components/octogono/OctagonArena'
 
 // ─── Static brand definitions ──────────────────────────────────────────────────
 // Marca `vendasOnly` fica de fora: sem lead nem mídia no Supabase de Marketing,
@@ -235,7 +233,7 @@ function getPrevNthMtdDates(refStart: string, n: number, days: number): { start:
 // ─── Shared local primitives ──────────────────────────────────────────────────
 function Card({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
-    <div style={{ background: 'var(--ws-surface)', border: '1px solid var(--ws-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-sm)', padding: 20, ...style }}>
+    <div className="nx-panel" style={{ background: 'var(--ws-surface)', border: '1px solid var(--ws-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-sm)', padding: 20, ...style }}>
       {children}
     </div>
   )
@@ -288,7 +286,7 @@ function KpiStrip({ scope, compareScope, compareLabel, compareEnabled, compareRe
     borderColor: 'color-mix(in srgb, var(--brand-accent) 34%, var(--ws-border))',
   }
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 24 }}>
+    <div className="nx-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 24 }}>
       <MetricCard style={invest} label="Investimento no período" value={money(scope.invest)} delta={showAll ? d.invest : null} deltaLabel={showAll ? compareLabel : undefined} />
       <MetricCard style={small}  label="MQLs"                   value={nf(scope.mql)}       delta={compareReady ? d.mql : null} deltaLabel={compareLabel} onClick={onMqlClick} />
       <MetricCard style={small} label="SQLs" value={nf(scope.sql)} delta={showAll ? d.sql : null} deltaLabel={showAll ? compareLabel : undefined}
@@ -454,7 +452,7 @@ function MtdChart({ groups, scopeLabel, days }: {
     <Card style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 21, lineHeight: 1.15 }}>Comparativo Month-to-Date</div>
+          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 21, lineHeight: 1.15 }} className="nx-compare">Comparativo Month-to-Date</div>
           <div style={{ fontSize: 12, color: 'var(--ws-text-secondary)', marginTop: 3 }}>Dias 1–{days} de cada mês · {scopeLabel}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -792,7 +790,6 @@ const MEDIA_COLS = [
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 export function VisaoGeral() {
-  const octAtivo = useOctTheme()
   const initDates = getMtdDates()
   // Pessoa limitada a marcas no controle de acessos (ex.: franqueado Inpot):
   // escolhe só entre as marcas dela, e "nada selecionado" vira a soma delas —
@@ -953,8 +950,7 @@ export function VisaoGeral() {
 
   return (
     <>
-    <OctagonOverview enabled={octAtivo} />
-    <div {...rootProps} style={{ padding: 'var(--container-pad)' }}>
+    <div className="nx-overview" {...rootProps} style={{ padding: 'var(--container-pad)' }}>
       <PageTop
         title="Visão Geral"
         subtitle={`${scopeLabel} · ${curLabel}`}
